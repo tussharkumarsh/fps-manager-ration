@@ -81,6 +81,57 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
   );
 }
 
+/**
+ * Ration coverage: families that took ration here (own customers + other-shop
+ * + own cards not in the latest file / master) as a share of every
+ * registered family, shown large with the parts that make it up.
+ */
+function CoverageCard({ s, fileMode }: { s: FamilySummary; fileMode: boolean }) {
+  const { t } = useTranslation();
+  const registered = allRegistered(s).total;
+  const took = s.collected.total + s.otherShop.total + s.unlisted.total;
+  const value = registered > 0 ? (took / registered) * 100 : 0;
+  const parts = [
+    { label: t("dashboard.eqMyCustomers"), count: s.collected.total, tone: "text-emerald-700", bar: "bg-emerald-500" },
+    { label: t("dashboard.eqOtherShop"), count: s.otherShop.total, tone: "text-cyan-700", bar: "bg-cyan-500" },
+    { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, tone: "text-indigo-700", bar: "bg-indigo-500" },
+  ];
+  return (
+    <div className="card p-5 mb-4 border-l-4 border-l-blue-600">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <div>
+          <div className="text-[13px] font-medium text-apple-secondary">📈 {t("dashboard.coverage")}</div>
+          <div className="mt-1 text-5xl font-bold tracking-tight font-mono text-blue-600">{value.toFixed(2)}%</div>
+          <div className="mt-1 text-xs text-gray-500">
+            {t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })}
+          </div>
+        </div>
+        <div className="flex-1 min-w-[240px] space-y-1.5 text-sm">
+          <div className="flex justify-between text-gray-500">
+            <span>{t("dashboard.eqRegistered")}</span>
+            <b className="font-mono text-gray-900">{formatNumber(registered)}</b>
+          </div>
+          {parts.map((p) => (
+            <div key={p.label} className="flex justify-between">
+              <span className={p.tone}>+ {p.label}</span>
+              <b className={cn("font-mono", p.tone)}>{formatNumber(p.count)}</b>
+            </div>
+          ))}
+          <div className="flex justify-between border-t border-gray-100 pt-1.5 font-semibold text-gray-800">
+            <span>= {t("dashboard.tookRation")}</span>
+            <span className="font-mono">{formatNumber(took)}</span>
+          </div>
+          <div className="mt-2 flex h-2 rounded-full bg-gray-100 overflow-hidden">
+            {parts.map((p) => (
+              <div key={p.label} className={p.bar} style={{ width: `${registered > 0 ? Math.min(100, (p.count / registered) * 100) : 0}%` }} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type ListTab = "pending" | "otherShop" | "unlisted" | "disabled";
 type SchemeFilter = "ALL" | "PHH" | "AAY";
 
@@ -167,6 +218,7 @@ export function FamilySummarySection({
         </div>
 
         <FamilyEquations s={s} fileMode={fileMode} />
+        <CoverageCard s={s} fileMode={fileMode} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <KPICard accent="border-l-violet-500" icon="📋" label={t("dashboard.registeredFamilies")}
