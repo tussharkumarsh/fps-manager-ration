@@ -59,7 +59,11 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
   const { t } = useTranslation();
   const n = (v: number) => <b className="font-semibold text-gray-900">{formatNumber(v)}</b>;
   return (
-    <div className="mb-4 space-y-1.5 rounded-lg bg-gray-50 px-3 py-2.5 text-xs text-gray-600">
+    <details className="group mt-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+      <summary className="cursor-pointer select-none font-medium text-gray-500 hover:text-gray-700">
+        🧮 {t("dashboard.showMath")}
+      </summary>
+      <div className="mt-2 space-y-1.5">
       <div>
         🏪 {n(s.servedByScheme.total)} {t("dashboard.eqServedAtShop")} ={" "}
         <span className="text-emerald-700">{n(s.collected.total)} {t("dashboard.eqMyCustomers")}</span>
@@ -77,7 +81,8 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
         <span className="text-emerald-700">{n(s.collected.total)} {t("dashboard.eqTook")}</span>
         {" + "}<span className="text-red-600">{n(s.pending.total)} {t("dashboard.eqNotTaken")}</span>
       </div>
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -106,24 +111,18 @@ function CoverageCard({ s, fileMode }: { s: FamilySummary; fileMode: boolean }) 
             {t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })}
           </div>
         </div>
-        <div className="flex-1 min-w-[240px] space-y-1.5 text-sm">
-          <div className="flex justify-between text-gray-500">
-            <span>{t("dashboard.eqRegistered")}</span>
-            <b className="font-mono text-gray-900">{formatNumber(registered)}</b>
-          </div>
-          {parts.map((p) => (
-            <div key={p.label} className="flex justify-between">
-              <span className={p.tone}>+ {p.label}</span>
-              <b className={cn("font-mono", p.tone)}>{formatNumber(p.count)}</b>
-            </div>
-          ))}
-          <div className="flex justify-between border-t border-gray-100 pt-1.5 font-semibold text-gray-800">
-            <span>= {t("dashboard.tookRation")}</span>
-            <span className="font-mono">{formatNumber(took)}</span>
-          </div>
-          <div className="mt-2 flex h-2 rounded-full bg-gray-100 overflow-hidden">
+        <div className="flex-1 min-w-[240px]">
+          <div className="flex h-2.5 rounded-full bg-gray-100 overflow-hidden">
             {parts.map((p) => (
               <div key={p.label} className={p.bar} style={{ width: `${registered > 0 ? Math.min(100, (p.count / registered) * 100) : 0}%` }} />
+            ))}
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {parts.map((p) => (
+              <span key={p.label} className="inline-flex items-center gap-1.5 text-gray-500">
+                <span className={cn("h-2 w-2 rounded-full", p.bar)} />
+                {p.label} <b className={cn("font-mono", p.tone)}>{formatNumber(p.count)}</b>
+              </span>
             ))}
           </div>
         </div>
@@ -207,17 +206,13 @@ export function FamilySummarySection({
     <>
       <div className="card p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <div>
-            <h3 className="text-sm font-semibold">👨‍👩‍👧‍👦 {t("dashboard.familySummary")}</h3>
-            <p className="text-xs text-gray-400 mt-0.5">{t("dashboard.familySummarySub")}</p>
-          </div>
+          <h3 className="text-sm font-semibold">👨‍👩‍👧‍👦 {t("dashboard.familySummary")}</h3>
           <div className="text-xs text-gray-500">
             {t("dashboard.familiesServed", { count: formatNumber(totalServed) })} ·{" "}
             {t("dashboard.transactionsCount", { count: formatNumber(s.transactions) })}
           </div>
         </div>
 
-        <FamilyEquations s={s} fileMode={fileMode} />
         <CoverageCard s={s} fileMode={fileMode} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -273,6 +268,8 @@ export function FamilySummarySection({
             <SchemeRows count={s.disabledServed} />
           </KPICard>
         </div>
+
+        <FamilyEquations s={s} fileMode={fileMode} />
 
         {isAllMonths && monthCount > 1 && (
           <p className="mt-4 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">ℹ️ {t("dashboard.allMonthsNote")}</p>
