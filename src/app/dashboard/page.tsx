@@ -117,6 +117,26 @@ function useScmReceived(month: string, year: string, viewingFpsId: string | unde
   return byCommodity;
 }
 
+/** Donut of a split, with each part's share in the legend (labels around the ring get cut off in a narrow card). */
+function SplitPie({ data, colors }: { data: { name: string; value: number }[]; colors: string[] }) {
+  const total = data.reduce((s, d) => s + d.value, 0);
+  const share = (name: string) => {
+    const value = data.find((d) => d.name === name)?.value ?? 0;
+    return total > 0 ? Math.round((value / total) * 100) : 0;
+  };
+  return (
+    <ResponsiveContainer width="100%" height={280}>
+      <PieChart>
+        <Pie data={data} cx="50%" cy="50%" innerRadius="42%" outerRadius="70%" dataKey="value">
+          {data.map((d, i) => (<Cell key={d.name} fill={colors[i]} />))}
+        </Pie>
+        <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+        <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(name) => `${name} ${share(String(name))}%`} />
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
+
 export default function DashboardPage() {
   const { data: session } = useSession();
   const { transactions, customers: masterCustomers, settings, viewingDealer } = useStore();
@@ -232,7 +252,7 @@ export default function DashboardPage() {
         <h3 className="text-sm font-semibold">📦 {t("inventory.availableStock")}</h3>
         <span className="text-xs text-gray-400">{stockAsOfLabel}</span>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-4">
         {itemCards.map((s) => (
           <StockCard key={s.key} name={`${s.icon} ${s.label}`} unit={s.unit} received={s.received}
             distributed={s.distributed} balance={s.remaining} balanceLabel={t("inventory.remaining")} />
@@ -333,7 +353,7 @@ export default function DashboardPage() {
       )}
 
       {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="lg:col-span-2 card p-5">
           <h3 className="text-sm font-semibold mb-4">{t("dashboard.dailyDistribution")}</h3>
           <ResponsiveContainer width="100%" height={280}>
@@ -353,28 +373,12 @@ export default function DashboardPage() {
 
         <div className="card p-5">
           <h3 className="text-sm font-semibold mb-4">{t("dashboard.schemeSplitFamilies")}</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie data={schemeData} cx="50%" cy="45%" innerRadius={45} outerRadius={75} dataKey="value"
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                {schemeData.map((_, i) => (<Cell key={i} fill={COLORS[i]} />))}
-              </Pie>
-              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-            </PieChart>
-          </ResponsiveContainer>
+          <SplitPie data={schemeData} colors={COLORS} />
         </div>
 
         <div className="card p-5">
           <h3 className="text-sm font-semibold mb-4">{t("dashboard.authMethods")}</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie data={authData} cx="50%" cy="45%" innerRadius={45} outerRadius={75} dataKey="value"
-                label={({ name, percent }) => `${name.slice(0, 5)} ${(percent * 100).toFixed(0)}%`}>
-                {authData.map((_, i) => (<Cell key={i} fill={COLORS[i + 2]} />))}
-              </Pie>
-              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-            </PieChart>
-          </ResponsiveContainer>
+          <SplitPie data={authData} colors={COLORS.slice(2)} />
         </div>
       </div>
 

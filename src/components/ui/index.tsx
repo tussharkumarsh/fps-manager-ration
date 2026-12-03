@@ -142,10 +142,11 @@ export function StockCard({
       <div className="text-xs font-semibold text-gray-500 uppercase mb-3">
         {name} <span className="font-normal normal-case text-gray-400">({unit})</span>
       </div>
-      <div className="grid grid-cols-3 gap-1 text-center">
+      {/* Sized by content, wrapping when tight: "3,360.5" must never run into its neighbour. */}
+      <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-center">
         {figures.map((f) => (
           <div key={f.tone}>
-            <div className={cn("text-base font-bold font-mono", f.tone)}>{formatNumber(f.value)}</div>
+            <div className={cn("text-sm font-bold font-mono", f.tone)}>{formatNumber(f.value)}</div>
             <div className="text-[10px] text-gray-400">{f.label}</div>
           </div>
         ))}
