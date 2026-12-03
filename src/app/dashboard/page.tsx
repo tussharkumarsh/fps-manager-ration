@@ -31,7 +31,8 @@ interface StockRow {
 // Per-item received/distributed as stored in the inventory ledger. This is
 // the fallback "received" source for items the SCM portal doesn't track
 // (e.g. Saree Kit) — for wheat/rice/sugar/jowar, useScmReceived below
-// overrides it with the real govt-sourced figure.
+// overrides it with the real govt-sourced figure. In aggregate (all-dealers)
+// mode the backend has already put every dealer's saved SCM figure in.
 function useInventorySnapshot(month: string, year: string, viewingFpsId: string | undefined, aggregateMode: boolean) {
   const [stock, setStock] = useState<StockRow[]>([]);
 
@@ -83,8 +84,8 @@ function useInventorySnapshot(month: string, year: string, viewingFpsId: string 
 }
 
 // Received quantities for the commodities the SCM portal tracks (wheat,
-// rice, sugar, jowar), summed across schemes (AAY + PHH). Not available in
-// aggregate (all-dealers) mode.
+// rice, sugar, jowar), summed across schemes (AAY + PHH). Not needed in
+// aggregate (all-dealers) mode: see useInventorySnapshot.
 function useScmReceived(month: string, year: string, viewingFpsId: string | undefined, aggregateMode: boolean) {
   const [byCommodity, setByCommodity] = useState<Map<string, number>>(new Map());
 

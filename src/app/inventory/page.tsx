@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { EmptyState, StockCard } from "@/components/ui";
+import { ScmPortalCheck, type DealerScmStatus } from "@/components/inventory/ScmPortalCheck";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { formatNumber, getMonthName } from "@/lib/utils";
@@ -68,6 +69,7 @@ export default function InventoryPage() {
   const [receivedDrafts, setReceivedDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [aggregateRows, setAggregateRows] = useState<AggregateRow[]>([]);
+  const [dealerScm, setDealerScm] = useState<DealerScmStatus[]>([]);
 
   const [scmSummary, setScmSummary] = useState<ScmSummaryRow[]>([]);
   const [scmLoading, setScmLoading] = useState(false);
@@ -188,6 +190,7 @@ export default function InventoryPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to load inventory");
         setAggregateRows(data.rows);
+        setDealerScm(data.dealers ?? []);
         return;
       }
       const res = await apiFetch(withView(`/api/inventory?year=${yearFilter}&month=${monthFilter}`, viewingDealer?.fpsId));
@@ -391,6 +394,10 @@ export default function InventoryPage() {
         <div className="px-4 py-3 rounded-lg text-sm bg-amber-50 text-amber-800">
           {t("common.readOnlyCollective")}
         </div>
+      )}
+
+      {aggregateMode && dealerScm.length > 0 && (
+        <ScmPortalCheck key={`${yearFilter}-${monthFilter}`} dealers={dealerScm} year={yearFilter} month={monthFilter} onChecked={loadLedger} />
       )}
 
       {loading ? (

@@ -29,6 +29,7 @@ export async function GET(req: Request) {
     if (session.role === "admin" && !viewFpsId) {
       const data = await backendFetch<{
         rows: (InventoryLedgerEntry & { dealerName: string; itemName: string; unit: string })[];
+        dealers: { fpsId: string; dealerName: string; active: boolean; scmSyncedAt: string | null }[];
       }>("/inventory/all-dealers", { query: { year, month } });
       return NextResponse.json({ success: true, ...data });
     }
