@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { masterCountsBySource, orderSummaries } from "./fpsSummary";
+import { masterCountsBySource } from "./fpsSummary";
 import type { BeneficiaryImport, Customer } from "@/types";
 
 const imp = (sourceFpsId: string, importedAt: string): BeneficiaryImport => ({
@@ -15,11 +15,6 @@ const card = (srcNo: string, sourceFpsId?: string, portalSyncedAt?: string): Cus
 
 const AT = "2026-11-28T10:00:00.000Z";
 const OLD = "2026-11-01T10:00:00.000Z";
-
-test("orderSummaries puts the dealer's own FPS first, then by FPS number", () => {
-  const out = orderSummaries([imp("151209500226", AT), imp("151209500212", AT), imp("151209500199", AT)], "151209500212");
-  assert.deepEqual(out.map((i) => i.sourceFpsId), ["151209500212", "151209500199", "151209500226"]);
-});
 
 test("masterCountsBySource counts cards per source and those not in the latest file", () => {
   const counts = masterCountsBySource(

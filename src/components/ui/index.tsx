@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { cn, formatNumber } from "@/lib/utils";
+import { useTranslation } from "@/lib/i18n/useTranslation";
 
 // ─── KPI Card ───
 /**
@@ -115,6 +116,113 @@ export function Badge({ text, variant }: { text: string; variant?: string }) {
     >
       {text}
     </span>
+  );
+}
+
+// ─── Stock Card ───
+/** An item's received / distributed / balance figures. */
+export function StockCard({
+  name, unit, received, distributed, balance, balanceLabel,
+}: {
+  name: string;
+  unit: string;
+  received: number;
+  distributed: number;
+  balance: number;
+  balanceLabel: string;
+}) {
+  const { t } = useTranslation();
+  const figures = [
+    { label: t("inventory.received"), value: received, tone: "text-blue-600" },
+    { label: t("inventory.distributed"), value: distributed, tone: "text-emerald-600" },
+    { label: balanceLabel, value: balance, tone: "text-violet-600" },
+  ];
+  return (
+    <div className="card p-4 border-l-4 border-l-blue-600">
+      <div className="text-xs font-semibold text-gray-500 uppercase mb-3">
+        {name} <span className="font-normal normal-case text-gray-400">({unit})</span>
+      </div>
+      <div className="grid grid-cols-3 gap-1 text-center">
+        {figures.map((f) => (
+          <div key={f.tone}>
+            <div className={cn("text-base font-bold font-mono", f.tone)}>{formatNumber(f.value)}</div>
+            <div className="text-[10px] text-gray-400">{f.label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Filters ───
+/** Ration-month dropdown: "ALL" or a "YYYY-MM" from getDistinctMonths. */
+export function MonthFilter({
+  value, onChange, options, allLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  allLabel: string;
+}) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="input-field w-36 text-xs">
+      <option value="ALL">{allLabel}</option>
+      {options.map((m) => (
+        <option key={m.value} value={m.value}>{m.label}</option>
+      ))}
+    </select>
+  );
+}
+
+export function DateRangeFilter({
+  from, to, onFromChange, onToChange,
+}: {
+  from: string;
+  to: string;
+  onFromChange: (value: string) => void;
+  onToChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <input type="date" value={from} onChange={(e) => onFromChange(e.target.value)}
+        className="input-field w-36 text-xs" aria-label="From date" />
+      <span className="text-xs text-gray-400">to</span>
+      <input type="date" value={to} onChange={(e) => onToChange(e.target.value)}
+        className="input-field w-36 text-xs" aria-label="To date" />
+    </div>
+  );
+}
+
+// ─── Pagination ───
+/** Prev / Next under a table; `page` is 0-based. Renders nothing for a single page. */
+export function Pagination({
+  page, totalPages, onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex justify-center items-center gap-3 mt-3">
+      <button
+        onClick={() => onChange(Math.max(0, page - 1))}
+        disabled={page === 0}
+        className="btn-secondary text-xs disabled:opacity-40"
+      >
+        ← Prev
+      </button>
+      <span className="text-xs text-gray-500">
+        Page {page + 1} of {totalPages}
+      </span>
+      <button
+        onClick={() => onChange(Math.min(totalPages - 1, page + 1))}
+        disabled={page >= totalPages - 1}
+        className="btn-secondary text-xs disabled:opacity-40"
+      >
+        Next →
+      </button>
+    </div>
   );
 }
 
@@ -279,27 +387,7 @@ export function DataTable<T extends object>({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex justify-center items-center gap-3 mt-3">
-          <button
-            onClick={() => setPage(Math.max(0, page - 1))}
-            disabled={page === 0}
-            className="btn-secondary text-xs disabled:opacity-40"
-          >
-            ← Prev
-          </button>
-          <span className="text-xs text-gray-500">
-            Page {page + 1} of {totalPages}
-          </span>
-          <button
-            onClick={() => setPage(Math.min(totalPages - 1, page + 1))}
-            disabled={page >= totalPages - 1}
-            className="btn-secondary text-xs disabled:opacity-40"
-          >
-            Next →
-          </button>
-        </div>
-      )}
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 }

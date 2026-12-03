@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Badge, KPICard } from "@/components/ui";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useStore } from "@/store/useStore";
-import { cn, formatNumber, getMonthName } from "@/lib/utils";
+import { cn, formatMonth, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { FamilySummary, SchemeCount } from "@/lib/familySummary";
 
@@ -16,11 +16,6 @@ const allRegistered = (s: FamilySummary): SchemeCount => ({
   phh: s.registered.phh + s.disabledRegistered.phh,
   aay: s.registered.aay + s.disabledRegistered.aay,
 });
-
-function monthLabel(ym: string) {
-  const [y, m] = ym.split("-");
-  return `${getMonthName(parseInt(m, 10))} ${y}`;
-}
 
 function SchemeRows({ count, of }: { count: SchemeCount; of?: SchemeCount }) {
   const rows: { key: "phh" | "aay"; label: string; bar: string }[] = [
@@ -388,7 +383,7 @@ export function MonthWiseFamilyTable({
                     "border-b border-gray-100 cursor-pointer hover:bg-blue-50/60",
                     month === selected && "bg-blue-50"
                   )}>
-                  <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{monthLabel(month)}</td>
+                  <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{formatMonth(month)}</td>
                   <td className={cn(td, "font-semibold text-gray-900")} title={split(s.servedByScheme)}>
                     {formatNumber(s.servedByScheme.total)}
                   </td>

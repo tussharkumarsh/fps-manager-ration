@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, StockCard } from "@/components/ui";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { formatNumber, getMonthName } from "@/lib/utils";
@@ -338,25 +338,8 @@ export default function InventoryPage() {
   const itemSummaryCards = itemSummaries.length > 0 && (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
       {itemSummaries.map((s) => (
-        <div key={s.name} className="card p-4 border-l-4 border-l-blue-600">
-          <div className="text-xs font-semibold text-gray-500 uppercase mb-3">
-            {s.name} <span className="font-normal normal-case text-gray-400">({s.unit})</span>
-          </div>
-          <div className="grid grid-cols-3 gap-1 text-center">
-            <div>
-              <div className="text-base font-bold font-mono text-blue-600">{formatNumber(s.received)}</div>
-              <div className="text-[10px] text-gray-400">{t("inventory.received")}</div>
-            </div>
-            <div>
-              <div className="text-base font-bold font-mono text-emerald-600">{formatNumber(s.distributed)}</div>
-              <div className="text-[10px] text-gray-400">{t("inventory.distributed")}</div>
-            </div>
-            <div>
-              <div className="text-base font-bold font-mono text-violet-600">{formatNumber(s.closing)}</div>
-              <div className="text-[10px] text-gray-400">{t("inventory.closing")}</div>
-            </div>
-          </div>
-        </div>
+        <StockCard key={s.name} name={s.name} unit={s.unit} received={s.received}
+          distributed={s.distributed} balance={s.closing} balanceLabel={t("inventory.closing")} />
       ))}
     </div>
   );

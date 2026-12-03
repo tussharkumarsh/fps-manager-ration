@@ -27,20 +27,33 @@ export function getMonthName(month: number): string {
   return new Date(2026, month - 1).toLocaleString("en", { month: "long" });
 }
 
+/** "2026-07" -> "July 2026". */
+export function formatMonth(ym: string): string {
+  const [year, month] = ym.split("-");
+  return `${getMonthName(parseInt(month, 10))} ${year}`;
+}
+
+/** Items grouped by key, keys in first-seen order. */
+export function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const list = groups.get(key);
+    if (list) list.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
+
 export function calculateMonthlyStats(transactions: Transaction[]): MonthlyStats {
   const totalWheat = transactions.reduce((s, t) => s + t.wheat, 0);
   const totalRice = transactions.reduce((s, t) => s + t.rice, 0);
   const totalSugar = transactions.reduce((s, t) => s + t.sugar, 0);
   const totalSaree = transactions.reduce((s, t) => s + t.saree, 0);
   const totalJowar = transactions.reduce((s, t) => s + t.jowar, 0);
-  const phhCount = transactions.filter((t) => t.scheme === "PHH" && t.wheat > 0).length;
-  const aayCount = transactions.filter((t) => t.scheme === "AAY" && t.wheat > 0).length;
-  const uniqueCustomers = new Set(transactions.map((t) => t.srcNo)).size;
   const authCount = transactions.filter((t) => t.availType === "Authenticated").length;
   const otpCount = transactions.filter((t) => t.availType === "OTP").length;
   const irisCount = transactions.filter((t) => t.availType === "IRIS").length;
-  const portabilityCount = transactions.filter((t) => t.portability !== "Self").length;
-  const activeDays = new Set(transactions.map((t) => t.date.split(" ")[0])).size;
 
   return {
     totalWheat,
@@ -48,15 +61,9 @@ export function calculateMonthlyStats(transactions: Transaction[]): MonthlyStats
     totalSugar,
     totalSaree,
     totalJowar,
-    phhCount,
-    aayCount,
-    uniqueCustomers,
     authCount,
     otpCount,
     irisCount,
-    portabilityCount,
-    activeDays,
-    totalTransactions: transactions.length,
   };
 }
 
@@ -193,8 +200,12 @@ export function getDistinctMonths(transactions: Transaction[]): { value: string;
   set.add(getCurrentMonth());
   return Array.from(set)
     .sort((a, b) => b.localeCompare(a))
-    .map((ym) => {
-      const [year, month] = ym.split("-");
-      return { value: ym, label: `${getMonthName(parseInt(month, 10))} ${year}` };
-    });
+    .map((ym) => ({ value: ym, label: formatMonth(ym) }));
+}
+
+/** The calendar month of the latest of a customer's transactions, e.g. "July 2026" — or "" if none. */
+export function lastDispatchedMonth(txns: { date: string }[]): string {
+  if (txns.length === 0) return "";
+  const latest = txns.reduce((max, t) => (dateOnly(t.date) > dateOnly(max.date) ? t : max));
+  return formatMonth(dateOnly(latest.date));
 }

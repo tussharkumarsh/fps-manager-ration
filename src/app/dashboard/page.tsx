@@ -7,10 +7,10 @@ import {
   PieChart, Pie, Cell, ResponsiveContainer, LineChart, Line,
 } from "recharts";
 import { useStore } from "@/store/useStore";
-import { EmptyState, MiniStat } from "@/components/ui";
-import { calculateMonthlyStats, calculateChartData, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
+import { EmptyState, MiniStat, MonthFilter, StockCard } from "@/components/ui";
+import { calculateMonthlyStats, calculateChartData, formatMonth, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
-import { transactionBreakdown, type TransactionBreakdown } from "@/lib/multiTransactions";
+import { monthlyTransactionBreakdown } from "@/lib/multiTransactions";
 import Link from "next/link";
 import { FamilySummarySection, MonthWiseFamilyTable } from "@/components/dashboard/FamilySummary";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
@@ -170,30 +170,7 @@ export default function DashboardPage() {
     [transactions, customers, masterCustomers]
   );
 
-  // Repeat visits are counted within each ration month: over "All Months"
-  // every family naturally has one transaction per month.
-  const txnBreakdown = useMemo(() => {
-    if (monthFilter !== "ALL") return transactionBreakdown(scopedTransactions);
-    const byMonth = new Map<string, typeof scopedTransactions>();
-    for (const t of scopedTransactions) {
-      const ym = rationMonth(t);
-      byMonth.set(ym, [...(byMonth.get(ym) ?? []), t]);
-    }
-    const sum: TransactionBreakdown = {
-      transactions: 0, families: 0, singleFamilies: 0, multiFamilies: 0,
-      multiTransactions: 0, extraTransactions: 0, byCount: {},
-    };
-    for (const list of Array.from(byMonth.values())) {
-      const b = transactionBreakdown(list);
-      sum.transactions += b.transactions;
-      sum.families += b.families;
-      sum.singleFamilies += b.singleFamilies;
-      sum.multiFamilies += b.multiFamilies;
-      sum.multiTransactions += b.multiTransactions;
-      sum.extraTransactions += b.extraTransactions;
-    }
-    return sum;
-  }, [scopedTransactions, monthFilter]);
+  const txnBreakdown = useMemo(() => monthlyTransactionBreakdown(scopedTransactions), [scopedTransactions]);
 
   const schemeData = useMemo(
     () => [
@@ -212,10 +189,7 @@ export default function DashboardPage() {
     [stats]
   );
 
-  const periodLabel =
-    monthFilter === "ALL"
-      ? t("dashboard.allMonths")
-      : `${getMonthName(parseInt(monthFilter.slice(5), 10))} ${monthFilter.slice(0, 4)}`;
+  const periodLabel = monthFilter === "ALL" ? t("dashboard.allMonths") : formatMonth(monthFilter);
 
   const stockAsOfLabel =
     monthFilter === "ALL"
@@ -260,25 +234,8 @@ export default function DashboardPage() {
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {itemCards.map((s) => (
-          <div key={s.key} className="card p-4 border-l-4 border-l-blue-600">
-            <div className="text-xs font-semibold text-gray-500 uppercase mb-3">
-              {s.icon} {s.label} <span className="font-normal normal-case text-gray-400">({s.unit})</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1 text-center">
-              <div>
-                <div className="text-base font-bold font-mono text-blue-600">{formatNumber(s.received)}</div>
-                <div className="text-[10px] text-gray-400">{t("inventory.received")}</div>
-              </div>
-              <div>
-                <div className="text-base font-bold font-mono text-emerald-600">{formatNumber(s.distributed)}</div>
-                <div className="text-[10px] text-gray-400">{t("inventory.distributed")}</div>
-              </div>
-              <div>
-                <div className="text-base font-bold font-mono text-violet-600">{formatNumber(s.remaining)}</div>
-                <div className="text-[10px] text-gray-400">{t("inventory.remaining")}</div>
-              </div>
-            </div>
-          </div>
+          <StockCard key={s.key} name={`${s.icon} ${s.label}`} unit={s.unit} received={s.received}
+            distributed={s.distributed} balance={s.remaining} balanceLabel={t("inventory.remaining")} />
         ))}
       </div>
     </div>
@@ -314,13 +271,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex gap-3 items-center flex-wrap">
-          <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}
-            className="input-field w-36 text-xs">
-            <option value="ALL">{t("dashboard.allMonths")}</option>
-            {monthOptions.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
+          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
 
           {monthFilter !== "ALL" && (
             <button

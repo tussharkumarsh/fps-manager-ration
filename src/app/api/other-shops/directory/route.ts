@@ -11,7 +11,7 @@ export const fetchCache = "force-no-store";
  * for the given FPS numbers: ?ids=151209500218,151209300100. Public portal
  * data, readable by any signed-in user.
  */
-export const GET = apiRoute(async (req, session) => {
+export const GET = apiRoute(async (req) => {
   const ids = (new URL(req.url).searchParams.get("ids") || "")
     .split(",")
     .map((s) => s.trim())

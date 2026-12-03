@@ -1,19 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useStore } from "@/store/useStore";
-import { apiFetch } from "@/lib/apiFetch";
-import { dateOnly, getMonthName } from "@/lib/utils";
+import { DisableCustomerDialog } from "@/components/customers/CustomerDialogs";
+import { usePatchCustomer } from "@/hooks/usePatchCustomer";
+import { groupBy, lastDispatchedMonth } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, Transaction } from "@/types";
-
-/** The most recent transaction month for this customer, e.g. "July 2026" — or "" if none. */
-function lastDispatchedMonth(txns: { date: string }[]): string {
-  if (txns.length === 0) return "";
-  const latest = txns.reduce((max, t) => (dateOnly(t.date) > dateOnly(max.date) ? t : max));
-  const [year, month] = dateOnly(latest.date).split("-");
-  return `${getMonthName(parseInt(month, 10))} ${year}`;
-}
 
 /**
  * Reports → Pending List: the dealer's active customers who took no wheat in
@@ -33,36 +25,16 @@ export function PendingListTab({
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
-  const updateCustomer = useStore((s) => s.updateCustomer);
+  const patchCustomer = usePatchCustomer();
   const [disableTarget, setDisableTarget] = useState<Customer | null>(null);
-  const [disableReason, setDisableReason] = useState("");
 
   const pendingCustomers = useMemo(() => {
     const collected = new Set(scopedTransactions.filter((t) => t.wheat > 0).map((t) => t.srcNo));
-    const bySrcNo = new Map<string, Transaction[]>();
-    for (const tx of transactions) {
-      const list = bySrcNo.get(tx.srcNo);
-      if (list) list.push(tx);
-      else bySrcNo.set(tx.srcNo, [tx]);
-    }
+    const bySrcNo = groupBy(transactions, (tx) => tx.srcNo);
     return customers
       .filter((c) => !collected.has(c.srcNo))
       .map((c) => ({ ...c, lastDispatched: lastDispatchedMonth(bySrcNo.get(c.srcNo) ?? []) }));
   }, [scopedTransactions, customers, transactions]);
-
-  const patchCustomer = async (srcNo: string, patch: Partial<Customer>) => {
-    try {
-      const res = await apiFetch("/api/customers", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ srcNo, ...patch }),
-      });
-      if (!res.ok) return;
-      updateCustomer(srcNo, patch);
-    } catch {
-      // Non-fatal — local state stays unchanged, matching what's actually stored.
-    }
-  };
 
   return (
     <div className="card p-6">
@@ -114,7 +86,7 @@ export function PendingListTab({
                       </button>
                     ) : (
                       <button
-                        onClick={() => { setDisableTarget(c); setDisableReason(""); }}
+                        onClick={() => setDisableTarget(c)}
                         className="text-amber-600 hover:text-amber-800 text-xs font-medium"
                       >
                         {t("customers.disable")}
@@ -136,44 +108,8 @@ export function PendingListTab({
       </div>
 
       {disableTarget && (
-        <div className="no-print fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setDisableTarget(null)}>
-          <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-sm font-semibold mb-1">{t("customers.disableCustomer")}</h3>
-            <p className="text-xs text-gray-500 mb-3">
-              {disableTarget.name} ({disableTarget.srcNo})
-            </p>
-            <label className="text-xs font-medium text-gray-500 block mb-1">{t("customers.disableReasonLabel")}</label>
-            <textarea
-              value={disableReason}
-              onChange={(e) => setDisableReason(e.target.value)}
-              placeholder={t("customers.disableReasonPlaceholder")}
-              className="input-field w-full mb-4"
-              rows={3}
-              autoFocus
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDisableTarget(null)} className="btn-secondary text-xs">
-                {t("common.cancel")}
-              </button>
-              <button
-                onClick={async () => {
-                  if (!disableTarget || !disableReason.trim()) return;
-                  await patchCustomer(disableTarget.srcNo, {
-                    disabled: true,
-                    disabledReason: disableReason.trim(),
-                    disabledAt: new Date().toISOString(),
-                  });
-                  setDisableTarget(null);
-                  setDisableReason("");
-                }}
-                disabled={!disableReason.trim()}
-                className="btn-primary text-xs disabled:opacity-40"
-              >
-                {t("customers.disable")}
-              </button>
-            </div>
-          </div>
+        <div className="no-print">
+          <DisableCustomerDialog customer={disableTarget} onClose={() => setDisableTarget(null)} />
         </div>
       )}
     </div>

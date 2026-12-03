@@ -42,12 +42,3 @@ export function masterCountsBySource(
   }
   return out;
 }
-
-/** Summaries with the dealer's own FPS first, the rest by FPS number. */
-export function orderSummaries(imports: BeneficiaryImport[], ownFpsId: string): BeneficiaryImport[] {
-  return [...imports].sort(
-    (a, b) =>
-      Number(b.sourceFpsId === ownFpsId) - Number(a.sourceFpsId === ownFpsId) ||
-      a.sourceFpsId.localeCompare(b.sourceFpsId)
-  );
-}

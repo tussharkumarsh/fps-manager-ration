@@ -3,11 +3,10 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { DataTable, Badge, TabGroup, EmptyState, ColumnPicker, type Column } from "@/components/ui";
+import { DataTable, Badge, TabGroup, DateRangeFilter, EmptyState, ColumnPicker, MonthFilter, type Column } from "@/components/ui";
 import { calculateDailySummary, getMonthName, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, activeCustomers, rationMonth } from "@/lib/utils";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import { apiFetch } from "@/lib/apiFetch";
 import type { DailySummary, Transaction } from "@/types";
 import { myCustomers } from "@/lib/familySummary";
 import { MultiTransactionReport } from "@/components/reports/MultiTransactionReport";
@@ -198,22 +197,10 @@ export default function ReportsPage() {
 
         <div className="flex gap-3 items-center flex-wrap">
           {/* Month filter */}
-          <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}
-            className="input-field w-36 text-xs">
-            <option value="ALL">{t("dashboard.allMonths")}</option>
-            {monthOptions.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
+          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
 
           {/* Date range filter */}
-          <div className="flex items-center gap-1.5">
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)}
-              className="input-field w-36 text-xs" aria-label="From date" />
-            <span className="text-xs text-gray-400">to</span>
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)}
-              className="input-field w-36 text-xs" aria-label="To date" />
-          </div>
+          <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
 
           {hasActiveFilter && (
             <button
@@ -311,51 +298,37 @@ export default function ReportsPage() {
           </button>
         </div>
         <div className="no-print grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="card p-5">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-sm font-semibold text-blue-800">PHH — {t("dashboard.priorityHousehold")}</h3>
-              <button onClick={() => printSchemeReport("PHH")} className="btn-secondary text-xs">
-                🖨️ {t("reports.printReport")}
-              </button>
+          {([
+            { scheme: "PHH", title: t("dashboard.priorityHousehold"), tone: "text-blue-800" },
+            { scheme: "AAY", title: t("dashboard.antyodaya"), tone: "text-amber-800" },
+          ] as const).map(({ scheme, title, tone }) => (
+            <div key={scheme} className="card p-5">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h3 className={`text-sm font-semibold ${tone}`}>{scheme} — {title}</h3>
+                <button onClick={() => printSchemeReport(scheme)} className="btn-secondary text-xs">
+                  🖨️ {t("reports.printReport")}
+                </button>
+              </div>
+              <DataTable<Transaction & { customerName?: string }>
+                columns={[
+                  { key: "date", label: t("transactions.date"), mono: true, render: (v) => formatDate(dateOnly(String(v))) },
+                  { key: "srcNo", label: t("transactions.srcNo"), mono: true },
+                  { key: "customerName", label: t("transactions.customerName"), render: (v) => String(v) || "—" },
+                  { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
+                  { key: "wheat", label: t("transactions.wheat"), align: "right", mono: true },
+                  { key: "rice", label: t("transactions.rice"), align: "right", mono: true },
+                  { key: "sugar", label: t("transactions.sugar"), align: "right", mono: true },
+                  // Only the AAY table has a saree column.
+                  ...(scheme === "AAY"
+                    ? [{ key: "saree", label: t("transactions.saree"), align: "right" as const, mono: true }]
+                    : []),
+                  { key: "jowar", label: t("transactions.jowar"), align: "right", mono: true },
+                ]}
+                data={enriched.filter((tx) => tx.scheme === scheme)}
+                maxHeight={450}
+              />
             </div>
-            <DataTable<Transaction & { customerName?: string }>
-              columns={[
-                { key: "date", label: t("transactions.date"), mono: true, render: (v) => formatDate(dateOnly(String(v))) },
-                { key: "srcNo", label: t("transactions.srcNo"), mono: true },
-                { key: "customerName", label: t("transactions.customerName"), render: (v) => String(v) || "—" },
-                { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
-                { key: "wheat", label: t("transactions.wheat"), align: "right", mono: true },
-                { key: "rice", label: t("transactions.rice"), align: "right", mono: true },
-                { key: "sugar", label: t("transactions.sugar"), align: "right", mono: true },
-                { key: "jowar", label: t("transactions.jowar"), align: "right", mono: true },
-              ]}
-              data={enriched.filter((t) => t.scheme === "PHH")}
-              maxHeight={450}
-            />
-          </div>
-          <div className="card p-5">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-sm font-semibold text-amber-800">AAY — {t("dashboard.antyodaya")}</h3>
-              <button onClick={() => printSchemeReport("AAY")} className="btn-secondary text-xs">
-                🖨️ {t("reports.printReport")}
-              </button>
-            </div>
-            <DataTable<Transaction & { customerName?: string }>
-              columns={[
-                { key: "date", label: t("transactions.date"), mono: true, render: (v) => formatDate(dateOnly(String(v))) },
-                { key: "srcNo", label: t("transactions.srcNo"), mono: true },
-                { key: "customerName", label: t("transactions.customerName"), render: (v) => String(v) || "—" },
-                { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
-                { key: "wheat", label: t("transactions.wheat"), align: "right", mono: true },
-                { key: "rice", label: t("transactions.rice"), align: "right", mono: true },
-                { key: "sugar", label: t("transactions.sugar"), align: "right", mono: true },
-                { key: "saree", label: t("transactions.saree"), align: "right", mono: true },
-                { key: "jowar", label: t("transactions.jowar"), align: "right", mono: true },
-              ]}
-              data={enriched.filter((t) => t.scheme === "AAY")}
-              maxHeight={450}
-            />
-          </div>
+          ))}
         </div>
 
         {/* Print-only: full, unpaginated record lists for both schemes */}

@@ -3,17 +3,12 @@
 import { Fragment, useMemo, useState } from "react";
 import { Badge, MiniStat } from "@/components/ui";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
-import { itemsOf, multiTransactionFamilies, transactionBreakdown, type ItemField } from "@/lib/multiTransactions";
-import { cn, formatDate, formatNumber, dateOnly, getMonthName, rationMonth } from "@/lib/utils";
+import { itemsOf, monthlyTransactionBreakdown, multiTransactionFamilies, type ItemField } from "@/lib/multiTransactions";
+import { cn, formatDate, formatMonth, formatNumber, dateOnly, groupBy, rationMonth } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, Transaction } from "@/types";
 
 type ShopFilter = "ALL" | "OWN" | "OTHER";
-
-function monthLabel(ym: string) {
-  const [y, m] = ym.split("-");
-  return `${getMonthName(parseInt(m, 10))} ${y}`;
-}
 
 /**
  * Families with more than one transaction in a ration month, with every
@@ -43,30 +38,12 @@ export function MultiTransactionReport({
 
   const nameOf = useMemo(() => new Map(customers.map((c) => [c.srcNo, c.name])), [customers]);
 
-  const byMonth = useMemo(() => {
-    const m = new Map<string, Transaction[]>();
-    for (const tx of transactions) {
-      const ym = rationMonth(tx);
-      const list = m.get(ym);
-      if (list) list.push(tx);
-      else m.set(ym, [tx]);
-    }
-    return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [transactions]);
+  const byMonth = useMemo(
+    () => Array.from(groupBy(transactions, rationMonth).entries()).sort((a, b) => b[0].localeCompare(a[0])),
+    [transactions]
+  );
 
-  const summary = useMemo(() => {
-    const sum = { transactions: 0, families: 0, singleFamilies: 0, multiFamilies: 0, multiTransactions: 0, extraTransactions: 0 };
-    for (const [, list] of byMonth) {
-      const b = transactionBreakdown(list);
-      sum.transactions += b.transactions;
-      sum.families += b.families;
-      sum.singleFamilies += b.singleFamilies;
-      sum.multiFamilies += b.multiFamilies;
-      sum.multiTransactions += b.multiTransactions;
-      sum.extraTransactions += b.extraTransactions;
-    }
-    return sum;
-  }, [byMonth]);
+  const summary = useMemo(() => monthlyTransactionBreakdown(transactions), [transactions]);
 
   const rows = useMemo(() => {
     const out: { month: string; fam: ReturnType<typeof multiTransactionFamilies>[number] }[] = [];
@@ -169,7 +146,7 @@ export function MultiTransactionReport({
                         <tr key={tx.receiptNo} className={cn("align-top", i === span - 1 && "border-b border-gray-200")}>
                           {i === 0 && (
                             <>
-                              {showMonth && <td rowSpan={span} className="px-3 py-2 whitespace-nowrap">{monthLabel(month)}</td>}
+                              {showMonth && <td rowSpan={span} className="px-3 py-2 whitespace-nowrap">{formatMonth(month)}</td>}
                               <td rowSpan={span} className="px-3 py-2 font-mono whitespace-nowrap">{fam.srcNo}</td>
                               <td rowSpan={span} className="px-3 py-2">
                                 <div className="font-semibold text-gray-800">{nameOf.get(fam.srcNo) || tx.customerName || "—"}</div>

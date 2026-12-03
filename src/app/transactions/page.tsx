@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { DataTable, Badge, EmptyState } from "@/components/ui";
+import { DataTable, Badge, DateRangeFilter, EmptyState, MonthFilter } from "@/components/ui";
 import { getMonthName, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { exportRowsToPdf } from "@/lib/pdfExport";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
@@ -152,22 +152,10 @@ export default function TransactionsPage() {
           </select>
 
           {/* Month filter */}
-          <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}
-            className="input-field w-36 text-xs">
-            <option value="ALL">{t("transactions.allMonths")}</option>
-            {monthOptions.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
+          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("transactions.allMonths")} />
 
           {/* Date range filter */}
-          <div className="flex items-center gap-1.5">
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)}
-              className="input-field w-36 text-xs" aria-label="From date" />
-            <span className="text-xs text-gray-400">to</span>
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)}
-              className="input-field w-36 text-xs" aria-label="To date" />
-          </div>
+          <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
 
           {(schemeFilter !== "ALL" || authFilter !== "ALL" || monthFilter !== "ALL" || fromDate || toDate) && (
             <button

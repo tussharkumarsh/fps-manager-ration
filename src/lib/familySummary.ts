@@ -1,5 +1,5 @@
 import type { Customer, Transaction } from "@/types";
-import { rationMonth } from "./utils";
+import { groupBy, rationMonth } from "./utils";
 import { homeFpsOf } from "./portability";
 
 /**
@@ -273,13 +273,7 @@ export function monthlyFamilySummary(
   customers: Customer[],
   allCustomers: Customer[] = customers
 ): { month: string; summary: FamilySummary }[] {
-  const byMonth = new Map<string, Transaction[]>();
-  for (const t of transactions) {
-    const ym = rationMonth(t);
-    const list = byMonth.get(ym);
-    if (list) list.push(t);
-    else byMonth.set(ym, [t]);
-  }
+  const byMonth = groupBy(transactions, rationMonth);
   return Array.from(byMonth.keys())
     .sort((a, b) => b.localeCompare(a))
     .map((month) => ({ month, summary: familySummary(byMonth.get(month)!, customers, allCustomers) }));

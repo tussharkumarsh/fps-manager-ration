@@ -119,6 +119,17 @@ export function GoshwaraTab({
     setTimeout(() => window.print(), 0);
   };
 
+  const tableHead = (
+    <thead>
+      <tr className="table-head">
+        <th className="px-4 py-3 text-left font-semibold">{t("reports.particulars")}</th>
+        <th className="px-4 py-3 text-right font-semibold">PHH</th>
+        <th className="px-4 py-3 text-right font-semibold">AAY</th>
+        <th className="px-4 py-3 text-right font-semibold">{t("reports.total")}</th>
+      </tr>
+    </thead>
+  );
+
   return (
     <>
     {goshwaraPrint === "both" && <style>{"@media print { @page { size: landscape; } }"}</style>}
@@ -138,14 +149,7 @@ export function GoshwaraTab({
         {scopeLabel} · {t("reports.systemGoshwara")}
       </p>
       <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="table-head">
-            <th className="px-4 py-3 text-left font-semibold">{t("reports.particulars")}</th>
-            <th className="px-4 py-3 text-right font-semibold">PHH</th>
-            <th className="px-4 py-3 text-right font-semibold">AAY</th>
-            <th className="px-4 py-3 text-right font-semibold">{t("reports.total")}</th>
-          </tr>
-        </thead>
+        {tableHead}
         <tbody>
           {goshwaraRows.map((row, i) => (
             <tr key={i} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
@@ -178,14 +182,7 @@ export function GoshwaraTab({
       ) : (
         <>
           <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="table-head">
-                <th className="px-4 py-3 text-left font-semibold">{t("reports.particulars")}</th>
-                <th className="px-4 py-3 text-right font-semibold">PHH</th>
-                <th className="px-4 py-3 text-right font-semibold">AAY</th>
-                <th className="px-4 py-3 text-right font-semibold">{t("reports.total")}</th>
-              </tr>
-            </thead>
+            {tableHead}
             <tbody>
               {goshwaraRows.map((row, i) => (
                 <tr key={row.key} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>

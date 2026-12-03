@@ -41,7 +41,6 @@ interface AppState {
   inventoryLedger: InventoryLedgerEntry[];
   setInventoryItems: (items: InventoryItem[]) => void;
   setInventoryLedger: (ledger: InventoryLedgerEntry[]) => void;
-  addInventoryItem: (item: InventoryItem) => void;
 
   // Admin: viewing another dealer's data read-only
   viewingDealer: { fpsId: string; distCode: string; displayName: string } | null;
@@ -77,6 +76,11 @@ interface AppState {
    */
   resetSessionCache: () => void;
 }
+
+/** The cached data of the dealer being viewed, emptied. */
+const emptyDealerData = () => ({ customers: [], transactions: [], inventoryItems: [], inventoryLedger: [] });
+/** Everything cached for the signed-in account, emptied. */
+const emptyAccountData = () => ({ ...emptyDealerData(), syncLogs: [], scmSyncLogs: [], viewingDealer: null });
 
 export const useStore = create<AppState>()(
   persist(
@@ -181,8 +185,6 @@ export const useStore = create<AppState>()(
       inventoryLedger: [],
       setInventoryItems: (inventoryItems) => set({ inventoryItems }),
       setInventoryLedger: (inventoryLedger) => set({ inventoryLedger }),
-      addInventoryItem: (item) =>
-        set((state) => ({ inventoryItems: [...state.inventoryItems, item] })),
 
       // Admin: viewing another dealer's data read-only. Switching (or
       // exiting) always clears locally cached data first — otherwise the
@@ -192,18 +194,12 @@ export const useStore = create<AppState>()(
       setViewingDealer: (dealer) =>
         set({
           viewingDealer: dealer,
-          customers: [],
-          transactions: [],
-          inventoryItems: [],
-          inventoryLedger: [],
+          ...emptyDealerData(),
         }),
       clearViewingDealer: () =>
         set({
           viewingDealer: null,
-          customers: [],
-          transactions: [],
-          inventoryItems: [],
-          inventoryLedger: [],
+          ...emptyDealerData(),
         }),
 
       lastSessionKey: null,
@@ -213,26 +209,14 @@ export const useStore = create<AppState>()(
         set((state) => ({
           lastSessionKey: key,
           sessionEpoch: state.sessionEpoch + 1,
-          customers: [],
-          transactions: [],
-          syncLogs: [],
-          scmSyncLogs: [],
-          inventoryItems: [],
-          inventoryLedger: [],
-          viewingDealer: null,
+          ...emptyAccountData(),
         }));
         return true;
       },
       resetSessionCache: () =>
         set((state) => ({
           sessionEpoch: state.sessionEpoch + 1,
-          customers: [],
-          transactions: [],
-          syncLogs: [],
-          scmSyncLogs: [],
-          inventoryItems: [],
-          inventoryLedger: [],
-          viewingDealer: null,
+          ...emptyAccountData(),
         })),
     }),
     {

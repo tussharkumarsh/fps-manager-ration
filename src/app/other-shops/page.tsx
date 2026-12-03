@@ -1,18 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { useOtherShops } from "@/store/useOtherShops";
 import { ShopDialog } from "@/components/otherShops/ShopDialog";
 import { ShopCard, type ShopCardData } from "@/components/otherShops/ShopCard";
-import { apiFetch } from "@/lib/apiFetch";
-import { withView } from "@/lib/viewParam";
+import { useBeneficiaryImports } from "@/hooks/useBeneficiaryImports";
 import { homeFpsOf } from "@/lib/otherShops";
 import { relevantShopIds } from "@/lib/shopCards";
 import { myCustomers } from "@/lib/familySummary";
 import { masterCountsBySource } from "@/lib/fpsSummary";
-import type { BeneficiaryImport } from "@/types";
 import { EmptyState, KPICard } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 
@@ -26,7 +24,6 @@ export default function OtherShopsPage() {
   const {
     shops, seen, directory, profiles, loading, error, readOnly, syncOffice, reloadDirectory, loadProfiles, saveProfiles,
   } = useOtherShops();
-  const [imports, setImports] = useState<BeneficiaryImport[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadLine, setUploadLine] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -37,16 +34,7 @@ export default function OtherShopsPage() {
   const aggregateMode = session?.role === "admin" && !viewingDealer;
   const ownFps = viewingDealer?.fpsId ?? settings.fpsId;
 
-  const loadImports = useCallback(async () => {
-    try {
-      const res = await apiFetch(withView("/api/customers/imports", viewingDealer?.fpsId));
-      const data = await res.json();
-      if (res.ok && data.success) setImports(data.imports);
-    } catch {
-      // Non-fatal — cards just show without the beneficiary summary.
-    }
-  }, [viewingDealer?.fpsId]);
-  useEffect(() => { if (!aggregateMode) loadImports(); }, [aggregateMode, loadImports]);
+  const { imports } = useBeneficiaryImports(viewingDealer?.fpsId, !aggregateMode);
 
   // Shops related to this dealer — the only ones a shop report is kept for.
   const relevant = useMemo(

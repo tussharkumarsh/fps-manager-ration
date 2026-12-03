@@ -1,5 +1,6 @@
 import type { Transaction } from "@/types";
 import { homeFpsOf } from "./portability";
+import { groupBy, rationMonth } from "./utils";
 
 /** How a period's transactions split across families: single visits vs repeat visits. */
 export interface TransactionBreakdown {
@@ -34,15 +35,7 @@ export interface MultiTransactionFamily {
   totals: Partial<Record<ItemField, number>>;
 }
 
-function groupBySrcNo(transactions: Transaction[]): Map<string, Transaction[]> {
-  const by = new Map<string, Transaction[]>();
-  for (const t of transactions) {
-    const list = by.get(t.srcNo);
-    if (list) list.push(t);
-    else by.set(t.srcNo, [t]);
-  }
-  return by;
-}
+const groupBySrcNo = (transactions: Transaction[]) => groupBy(transactions, (t) => t.srcNo);
 
 export function transactionBreakdown(transactions: Transaction[]): TransactionBreakdown {
   const by = groupBySrcNo(transactions);
@@ -64,6 +57,25 @@ export function transactionBreakdown(transactions: Transaction[]): TransactionBr
     }
   }
   return b;
+}
+
+/**
+ * The breakdown with repeat visits counted within each ration month, summed
+ * over the months: across several months every family naturally has one
+ * transaction per month.
+ */
+export function monthlyTransactionBreakdown(transactions: Transaction[]): Omit<TransactionBreakdown, "byCount"> {
+  const sum = { transactions: 0, families: 0, singleFamilies: 0, multiFamilies: 0, multiTransactions: 0, extraTransactions: 0 };
+  for (const list of Array.from(groupBy(transactions, rationMonth).values())) {
+    const b = transactionBreakdown(list);
+    sum.transactions += b.transactions;
+    sum.families += b.families;
+    sum.singleFamilies += b.singleFamilies;
+    sum.multiFamilies += b.multiFamilies;
+    sum.multiTransactions += b.multiTransactions;
+    sum.extraTransactions += b.extraTransactions;
+  }
+  return sum;
 }
 
 /** The items (non-zero quantities) a transaction handed out. */

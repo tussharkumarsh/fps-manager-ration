@@ -60,8 +60,7 @@ src/
 ├── app/
 │   ├── api/
 │   │   ├── fetch-transactions/   # ePOS API proxy + HTML parser
-│   │   ├── import-customers/     # Excel file parser
-│   │   └── export-pdf/           # PDF generation helper
+│   │   └── import-customers/     # Excel file parser
 │   ├── dashboard/                # Dashboard with KPIs & charts
 │   ├── transactions/             # Transaction list with filters
 │   ├── customers/                # Customer master CRUD

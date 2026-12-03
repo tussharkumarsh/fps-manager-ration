@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from "react";
+import { useState, useMemo, useRef, Fragment } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { Badge, KPICard, EmptyState } from "@/components/ui";
-import { formatNumber, formatDate, dateOnly, getMonthName, getCurrentMonth, rationMonth } from "@/lib/utils";
+import { Badge, KPICard, EmptyState, Pagination } from "@/components/ui";
+import { DisableCustomerDialog, EditMobileDialog } from "@/components/customers/CustomerDialogs";
+import { useBeneficiaryImports } from "@/hooks/useBeneficiaryImports";
+import { usePatchCustomer } from "@/hooks/usePatchCustomer";
+import { formatNumber, formatDate, getMonthName, getCurrentMonth, groupBy, lastDispatchedMonth, rationMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import type { BeneficiaryImport, Customer, FamilyMember, Transaction } from "@/types";
+import type { Customer, FamilyMember, Transaction } from "@/types";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useOtherShops } from "@/store/useOtherShops";
 import { homeFpsOf, shopDisplayName } from "@/lib/otherShops";
@@ -37,22 +40,15 @@ function latestHomeFps(txns: Transaction[]): string {
   return home;
 }
 
-/** The most recent transaction month for this customer, e.g. "July 2026" — or "—" if none. */
-function lastDispatchedMonth(txns: { date: string }[]): string {
-  if (txns.length === 0) return "—";
-  const latest = txns.reduce((max, t) => (dateOnly(t.date) > dateOnly(max.date) ? t : max));
-  const [year, month] = dateOnly(latest.date).split("-");
-  return `${getMonthName(parseInt(month, 10))} ${year}`;
-}
-
 export default function CustomersPage() {
   const { data: session } = useSession();
   const { t } = useTranslation();
-  const { customers: masterCustomers, transactions, importCustomers, addCustomer, updateCustomer, deleteCustomer, viewingDealer, settings, setCustomers } = useStore();
+  const { customers: masterCustomers, transactions, importCustomers, addCustomer, deleteCustomer, viewingDealer, settings, setCustomers } = useStore();
   const dealerFpsId = viewingDealer?.fpsId ?? settings.fpsId;
   const isAdmin = session?.role === "admin";
   const readOnly = isAdmin;
   const showDealerColumn = isAdmin && !viewingDealer;
+  const patchCustomer = usePatchCustomer();
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -64,35 +60,14 @@ export default function CustomersPage() {
   const [cardFilter, setCardFilter] = useState<
     "all" | "active" | "disabled" | "otherShop" | "unlisted" | "otherFps" | "notInLatest"
   >("all");
-  const [imports, setImports] = useState<BeneficiaryImport[]>([]);
-
   // Latest beneficiary-file upload per source FPS (the FPS-wise summary).
-  const loadImports = useCallback(async () => {
-    try {
-      const res = await apiFetch(withView("/api/customers/imports", viewingDealer?.fpsId));
-      const data = await res.json();
-      if (res.ok && data.success) setImports(data.imports);
-    } catch {
-      // Non-fatal — the summary just stays as it was.
-    }
-  }, [viewingDealer?.fpsId]);
-  useEffect(() => { loadImports(); }, [loadImports]);
+  const { imports, reload: loadImports } = useBeneficiaryImports(viewingDealer?.fpsId);
   const { byFps: shopsByFps, directory: shopDirectory } = useOtherShops();
   const [disableTarget, setDisableTarget] = useState<Customer | null>(null);
-  const [disableReason, setDisableReason] = useState("");
   const [mobileTarget, setMobileTarget] = useState<Customer | null>(null);
-  const [mobileValue, setMobileValue] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const txnsBySrcNo = useMemo(() => {
-    const m = new Map<string, Transaction[]>();
-    for (const t of transactions) {
-      const list = m.get(t.srcNo);
-      if (list) list.push(t);
-      else m.set(t.srcNo, [t]);
-    }
-    return m;
-  }, [transactions]);
+  const txnsBySrcNo = useMemo(() => groupBy(transactions, (tx) => tx.srcNo), [transactions]);
 
   // A dealer sees only the master cards with at least one transaction in
   // the database; cards that never took ration are left out of the list and
@@ -184,12 +159,10 @@ export default function CustomersPage() {
         totalSugar: txns.reduce((s, t) => s + t.sugar, 0),
         totalSaree: txns.reduce((s, t) => s + t.saree, 0),
         totalJowar: txns.reduce((s, t) => s + t.jowar, 0),
-        lastDispatched: lastDispatchedMonth(txns),
+        lastDispatched: lastDispatchedMonth(txns) || "—",
       };
     });
   }, [customers, txnsBySrcNo]);
-
-  const collectedCount = customerStats.filter((c) => c.collectionStatus === "Collected").length;
 
   const filtered = useMemo(() => {
     if (!search) return customerStats;
@@ -299,38 +272,6 @@ export default function CustomersPage() {
     } catch {
       // Non-fatal — local state stays unchanged so the form can be retried.
     }
-  };
-
-  const patchCustomer = async (srcNo: string, patch: Partial<Customer>) => {
-    try {
-      const res = await apiFetch("/api/customers", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ srcNo, ...patch }),
-      });
-      if (!res.ok) return;
-      updateCustomer(srcNo, patch);
-    } catch {
-      // Non-fatal — local state stays unchanged, matching what's actually stored.
-    }
-  };
-
-  const handleConfirmDisable = async () => {
-    if (!disableTarget || !disableReason.trim()) return;
-    await patchCustomer(disableTarget.srcNo, {
-      disabled: true,
-      disabledReason: disableReason.trim(),
-      disabledAt: new Date().toISOString(),
-    });
-    setDisableTarget(null);
-    setDisableReason("");
-  };
-
-  const handleConfirmMobile = async () => {
-    if (!mobileTarget) return;
-    await patchCustomer(mobileTarget.srcNo, { mobile: mobileValue.trim() });
-    setMobileTarget(null);
-    setMobileValue("");
   };
 
   return (
@@ -605,7 +546,7 @@ export default function CustomersPage() {
                             <span className="font-mono text-xs text-gray-600">{c.mobile || "—"}</span>
                             {!readOnly && !c.notInMaster && (
                               <button
-                                onClick={() => { setMobileTarget(c); setMobileValue(c.mobile || ""); }}
+                                onClick={() => setMobileTarget(c)}
                                 className="text-blue-600 hover:text-blue-800 text-xs"
                                 title={t("customers.editMobile")}
                               >
@@ -643,7 +584,7 @@ export default function CustomersPage() {
                                   {t("customers.enable")}
                                 </button>
                               ) : (
-                                <button onClick={() => { setDisableTarget(c); setDisableReason(""); }}
+                                <button onClick={() => setDisableTarget(c)}
                                   className="text-amber-600 hover:text-amber-800 text-xs font-medium">
                                   {t("customers.disable")}
                                 </button>
@@ -738,82 +679,12 @@ export default function CustomersPage() {
             </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex justify-center items-center gap-3 mt-3">
-              <button onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}
-                className="btn-secondary text-xs disabled:opacity-40">
-                ← Prev
-              </button>
-              <span className="text-xs text-gray-500">Page {page + 1} of {totalPages}</span>
-              <button onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1}
-                className="btn-secondary text-xs disabled:opacity-40">
-                Next →
-              </button>
-            </div>
-          )}
+          <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </div>
       )}
 
-      {/* Disable customer — reason prompt */}
-      {disableTarget && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setDisableTarget(null)}>
-          <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-sm font-semibold mb-1">{t("customers.disableCustomer")}</h3>
-            <p className="text-xs text-gray-500 mb-3">
-              {disableTarget.name} ({disableTarget.srcNo})
-            </p>
-            <label className="text-xs font-medium text-gray-500 block mb-1">{t("customers.disableReasonLabel")}</label>
-            <textarea
-              value={disableReason}
-              onChange={(e) => setDisableReason(e.target.value)}
-              placeholder={t("customers.disableReasonPlaceholder")}
-              className="input-field w-full mb-4"
-              rows={3}
-              autoFocus
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDisableTarget(null)} className="btn-secondary text-xs">
-                {t("common.cancel")}
-              </button>
-              <button onClick={handleConfirmDisable} disabled={!disableReason.trim()}
-                className="btn-primary text-xs disabled:opacity-40">
-                {t("customers.disable")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit mobile number */}
-      {mobileTarget && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setMobileTarget(null)}>
-          <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-sm font-semibold mb-1">{t("customers.editMobile")}</h3>
-            <p className="text-xs text-gray-500 mb-3">
-              {mobileTarget.name} ({mobileTarget.srcNo})
-            </p>
-            <label className="text-xs font-medium text-gray-500 block mb-1">{t("customers.mobile")}</label>
-            <input
-              type="tel"
-              value={mobileValue}
-              onChange={(e) => setMobileValue(e.target.value)}
-              placeholder={t("customers.mobilePlaceholder")}
-              className="input-field w-full mb-4"
-              autoFocus
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setMobileTarget(null)} className="btn-secondary text-xs">
-                {t("common.cancel")}
-              </button>
-              <button onClick={handleConfirmMobile} className="btn-primary text-xs">
-                {t("common.save")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {disableTarget && <DisableCustomerDialog customer={disableTarget} onClose={() => setDisableTarget(null)} />}
+      {mobileTarget && <EditMobileDialog customer={mobileTarget} onClose={() => setMobileTarget(null)} />}
     </div>
   );
 }

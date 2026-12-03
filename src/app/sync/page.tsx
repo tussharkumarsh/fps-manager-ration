@@ -12,6 +12,7 @@ import { monthsToBackfill, noAllocationMonths, currentIstYearMonth } from "@/lib
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { DayComparison } from "@/app/api/transactions/verify/route";
 import type { SyncLog, ScmSyncLog } from "@/types";
+import { MonthYearFields } from "@/components/sync/MonthYearFields";
 import { NightlySyncCard } from "@/components/sync/NightlySyncCard";
 
 /** Table columns for the daily check: cards, then every commodity seen on either side. */
@@ -339,24 +340,7 @@ export default function SyncPage() {
             <input value={fpsId} readOnly disabled
               className="input-field bg-gray-100 text-gray-500 cursor-not-allowed" />
           </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">{t("sync.month")}</label>
-            <select value={monthYear.month}
-              onChange={(e) => setMonthYear((s) => ({ ...s, month: e.target.value }))}
-              className="input-field">
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  {getMonthName(i + 1)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">{t("sync.year")}</label>
-            <input value={monthYear.year}
-              onChange={(e) => setMonthYear((s) => ({ ...s, year: e.target.value }))}
-              className="input-field" />
-          </div>
+          <MonthYearFields value={monthYear} onChange={setMonthYear} monthLabel={t("sync.month")} yearLabel={t("sync.year")} />
         </div>
 
         <button onClick={handleFetch} disabled={status === "fetching" || readOnly} className="btn-primary disabled:opacity-50">
@@ -432,24 +416,7 @@ export default function SyncPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-4 mb-5">
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Month</label>
-            <select value={scmMonthYear.month}
-              onChange={(e) => setScmMonthYear((s) => ({ ...s, month: e.target.value }))}
-              className="input-field">
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  {getMonthName(i + 1)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Year</label>
-            <input value={scmMonthYear.year}
-              onChange={(e) => setScmMonthYear((s) => ({ ...s, year: e.target.value }))}
-              className="input-field" />
-          </div>
+          <MonthYearFields value={scmMonthYear} onChange={setScmMonthYear} monthLabel="Month" yearLabel="Year" />
         </div>
 
         <button onClick={handleScmInventoryFetch} disabled={scmStatus === "fetching" || readOnly} className="btn-primary disabled:opacity-50">

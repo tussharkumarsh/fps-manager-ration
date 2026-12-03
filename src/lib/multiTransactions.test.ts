@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { itemsOf, multiTransactionFamilies, transactionBreakdown } from "./multiTransactions";
+import { itemsOf, monthlyTransactionBreakdown, multiTransactionFamilies, transactionBreakdown } from "./multiTransactions";
 import { homeFpsOf, seenOtherShops, shopLabel } from "./otherShops";
 import type { FpsDirectoryEntry, OtherShop, Transaction } from "@/types";
 
@@ -28,6 +28,20 @@ test("transactionBreakdown reconciles transactions with families", () => {
   assert.equal(b.multiTransactions, 5);
   assert.equal(b.extraTransactions, 3);
   assert.deepEqual(b.byCount, { 1: 1, 2: 1, 3: 1 });
+});
+
+test("monthlyTransactionBreakdown counts repeats within each ration month only", () => {
+  const b = monthlyTransactionBreakdown([
+    tx("A", "2026-10-01 10:00"),
+    tx("A", "2026-11-01 10:00"),
+    tx("B", "2026-11-01 10:00"),
+    tx("B", "2026-11-02 10:00"),
+    // collected in December under November's allocation
+    tx("A", "2026-12-01 10:00", { year: "2026", month: "11" }),
+  ]);
+  assert.deepEqual(b, {
+    transactions: 5, families: 3, singleFamilies: 1, multiFamilies: 2, multiTransactions: 4, extraTransactions: 2,
+  });
 });
 
 test("multiTransactionFamilies lists repeat families with their items", () => {

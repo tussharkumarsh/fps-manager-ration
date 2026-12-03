@@ -195,15 +195,9 @@ export interface MonthlyStats {
   totalSugar: number;
   totalSaree: number;
   totalJowar: number;
-  phhCount: number;
-  aayCount: number;
-  uniqueCustomers: number;
   authCount: number;
   otpCount: number;
   irisCount: number;
-  portabilityCount: number;
-  activeDays: number;
-  totalTransactions: number;
 }
 
 export interface ChartDataPoint {
