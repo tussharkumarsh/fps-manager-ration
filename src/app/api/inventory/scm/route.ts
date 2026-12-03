@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
         // The district always comes from the dealer's own account, never
         // from the request.
         const dealer = await resolveEffectiveDealer(session, viewFpsId ?? null);
-        const data = await backendFetch<{ success: boolean; allotmentRows: number; changed: number; summary: unknown[]; warnings?: string[] }>("/inventory/scm/sync", {
+        const data = await backendFetch<{ success: boolean; allotmentRows: number; changed: number; portalEmpty: boolean; summary: unknown[]; warnings?: string[] }>("/inventory/scm/sync", {
             method: "POST",
             body: { fpsId: dealer.fpsId, year, month, districtCode: dealer.distCode },
         });

@@ -12,7 +12,7 @@ export interface DealerScmStatus {
   scmSyncedAt: string | null;
 }
 
-type Result = { ok: true; changed: number } | { ok: false; error: string };
+type Result = { ok: true; changed: number; portalEmpty: boolean } | { ok: false; error: string };
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -58,7 +58,7 @@ export function ScmPortalCheck({
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        result = { ok: true, changed: data.changed ?? 0 };
+        result = { ok: true, changed: data.changed ?? 0, portalEmpty: !!data.portalEmpty };
       } catch (e) {
         result = { ok: false, error: e instanceof Error ? e.message : "Unknown error" };
       }
@@ -91,7 +91,9 @@ export function ScmPortalCheck({
                 {d.scmSyncedAt ? t("inventory.scmSavedAt", { time: when(d.scmSyncedAt) }) : t("inventory.scmNeverSaved")}
               </span>
               {checking === d.fpsId && <span>⏳</span>}
-              {r && (r.ok ? (
+              {r && (r.ok && r.portalEmpty ? (
+                <span className="text-amber-700">ℹ️ {t("inventory.scmPortalEmpty")}</span>
+              ) : r.ok ? (
                 <span className="text-emerald-700">
                   ✅ {r.changed === 0 ? t("inventory.scmUpToDate") : t("inventory.scmUpdated", { count: r.changed })}
                 </span>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
-import { getMonthName } from "@/lib/utils";
+import { getMonthName, groupBy } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { SyncRun } from "@/types";
 
@@ -11,9 +11,13 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+/** A night's jobs start at 23:00 and the past months' check ends about 04:30. */
+const NIGHT_MS = 8 * 3600_000;
+
 /**
- * The nightly auto-sync (23:00 IST, Vercel Cron) and how its recent jobs
- * ended: one line per job (transactions per month, SCM allotment).
+ * The nightly auto-sync (from 23:00 IST, Vercel Cron) and how its recent jobs
+ * ended: one line per job (transactions per month, SCM allotment), and the
+ * re-check of past months' saved stock folded into one line.
  */
 export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
   const { t } = useTranslation();
@@ -26,9 +30,28 @@ export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
       .catch(() => setRuns([]));
   }, [viewFpsId]);
 
-  // The latest night only: jobs started within an hour of the newest one.
+  // The latest night only.
   const latest = runs && runs.length > 0 ? Date.parse(runs[0].startedAt) : 0;
-  const lastNight = (runs ?? []).filter((r) => latest - Date.parse(r.startedAt) < 3600_000);
+  const lastNight = (runs ?? []).filter((r) => latest - Date.parse(r.startedAt) < NIGHT_MS);
+  const jobs = lastNight.filter((r) => r.job !== "scm-history");
+  // A month that failed may have been tried again: its newest run counts.
+  const history = Array.from(
+    groupBy(lastNight.filter((r) => r.job === "scm-history"), (r) => `${r.year}-${r.month.padStart(2, "0")}`).entries()
+  )
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([, list]) => list[0]);
+  const historyFailed = history.filter((r) => r.ok !== true).length;
+
+  const line = (r: SyncRun, label: string) => (
+    <li key={r.id} className="flex flex-wrap gap-x-2">
+      <span>{r.ok === true ? "✅" : r.ok === false ? "❌" : "⏳"}</span>
+      <span className="font-medium text-gray-800">{label} · {getMonthName(Number(r.month))} {r.year}</span>
+      <span className="text-gray-400">{when(r.startedAt)}</span>
+      <span className={r.ok === false ? "text-red-600" : "text-gray-600"}>
+        {r.ok === null ? t("sync.nightlyUnfinished") : r.detail}
+      </span>
+    </li>
+  );
 
   return (
     <div className="card p-5 max-w-5xl">
@@ -39,20 +62,20 @@ export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
       ) : lastNight.length === 0 ? (
         <div className="text-xs text-gray-500">{t("sync.nightlyNone")}</div>
       ) : (
-        <ul className="space-y-1 text-xs">
-          {lastNight.map((r) => (
-            <li key={r.id} className="flex flex-wrap gap-x-2">
-              <span>{r.ok === true ? "✅" : r.ok === false ? "❌" : "⏳"}</span>
-              <span className="font-medium text-gray-800">
-                {r.job === "scm" ? t("sync.nightlyScm") : t("sync.nightlyTransactions")} · {getMonthName(Number(r.month))} {r.year}
-              </span>
-              <span className="text-gray-400">{when(r.startedAt)}</span>
-              <span className={r.ok === false ? "text-red-600" : "text-gray-600"}>
-                {r.ok === null ? t("sync.nightlyUnfinished") : r.detail}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-1 text-xs">
+            {jobs.map((r) => line(r, r.job === "scm" ? t("sync.nightlyScm") : t("sync.nightlyTransactions")))}
+          </ul>
+          {history.length > 0 && (
+            <details className="mt-1 text-xs">
+              <summary className="cursor-pointer select-none font-medium text-gray-800">
+                {historyFailed === 0 ? "✅" : "⚠️"} {t("sync.nightlyHistory", { count: history.length })}
+                {historyFailed > 0 && <span className="text-red-600"> · {t("sync.nightlyHistoryFailed", { count: historyFailed })}</span>}
+              </summary>
+              <ul className="mt-1 space-y-1 pl-4">{history.map((r) => line(r, t("sync.nightlyScm")))}</ul>
+            </details>
+          )}
+        </>
       )}
     </div>
   );
