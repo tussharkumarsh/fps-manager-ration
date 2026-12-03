@@ -45,7 +45,7 @@ function SchemeSplit({ split }: { split: Record<string, number> }) {
 }
 
 export default function InventoryPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const { t } = useTranslation();
   const {
     settings,
@@ -58,6 +58,9 @@ export default function InventoryPage() {
   const isAdmin = session?.role === "admin";
   const readOnly = isAdmin;
   const aggregateMode = isAdmin && !viewingDealer;
+  // Until the session is known an admin looks like a dealer, and the
+  // all-dealers answer would be read as one dealer's items: load nothing yet.
+  const sessionReady = status !== "loading";
 
   const [monthFilter, setMonthFilter] = useState(settings.month);
   const [yearFilter, setYearFilter] = useState(settings.year);
@@ -172,9 +175,9 @@ export default function InventoryPage() {
   }
 
   useEffect(() => {
-    loadGovStock();
+    if (sessionReady) loadGovStock();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthFilter, yearFilter, viewingDealer?.fpsId, aggregateMode]);
+  }, [sessionReady, monthFilter, yearFilter, viewingDealer?.fpsId, aggregateMode]);
 
   async function loadLedger() {
     setLoading(true);
@@ -201,9 +204,9 @@ export default function InventoryPage() {
   }
 
   useEffect(() => {
-    loadLedger();
+    if (sessionReady) loadLedger();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthFilter, yearFilter, viewingDealer?.fpsId, aggregateMode]);
+  }, [sessionReady, monthFilter, yearFilter, viewingDealer?.fpsId, aggregateMode]);
 
   async function loadScmSummary() {
     if (aggregateMode) return;
@@ -222,9 +225,9 @@ export default function InventoryPage() {
   }
 
   useEffect(() => {
-    loadScmSummary();
+    if (sessionReady) loadScmSummary();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthFilter, yearFilter, viewingDealer?.fpsId, aggregateMode]);
+  }, [sessionReady, monthFilter, yearFilter, viewingDealer?.fpsId, aggregateMode]);
 
   async function syncScmStock() {
     setScmSyncing(true);
