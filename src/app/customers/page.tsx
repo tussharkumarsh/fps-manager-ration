@@ -3,11 +3,11 @@
 import { useState, useMemo, useRef, Fragment } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { Badge, KPICard, EmptyState, Pagination } from "@/components/ui";
+import { Badge, KPICard, EmptyState, MonthFilter, Pagination } from "@/components/ui";
 import { DisableCustomerDialog, EditMobileDialog } from "@/components/customers/CustomerDialogs";
 import { useBeneficiaryImports } from "@/hooks/useBeneficiaryImports";
 import { usePatchCustomer } from "@/hooks/usePatchCustomer";
-import { formatNumber, formatDate, getMonthName, getCurrentMonth, groupBy, lastDispatchedMonth, rationMonth } from "@/lib/utils";
+import { formatNumber, formatDate, formatMonth, getCurrentMonth, getDistinctMonths, periodLabel, groupBy, lastDispatchedMonth, rationMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -15,7 +15,7 @@ import type { Customer, FamilyMember, Transaction } from "@/types";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useOtherShops } from "@/store/useOtherShops";
 import { homeFpsOf, shopDisplayName } from "@/lib/otherShops";
-import { hiddenFromMaster, isOwnCard, myCustomers } from "@/lib/familySummary";
+import { allDealersCustomers, hiddenFromMaster, isOwnCard, myCustomers } from "@/lib/familySummary";
 import { isNotInLatestFile, latestBySource } from "@/lib/fpsSummary";
 
 const PAGE_SIZE = 25;
@@ -67,14 +67,23 @@ export default function CustomersPage() {
   const [mobileTarget, setMobileTarget] = useState<Customer | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const txnsBySrcNo = useMemo(() => groupBy(transactions, (tx) => tx.srcNo), [transactions]);
+  // The month the figures are for; who the customers are never depends on it.
+  const [monthFilter, setMonthFilter] = useState("ALL");
+  const monthOptions = useMemo(() => getDistinctMonths(transactions), [transactions]);
+  const scopedTransactions = useMemo(
+    () => (monthFilter === "ALL" ? transactions : transactions.filter((tx) => rationMonth(tx) === monthFilter)),
+    [transactions, monthFilter]
+  );
+  const allTxnsBySrcNo = useMemo(() => groupBy(transactions, (tx) => tx.srcNo), [transactions]);
+  const txnsBySrcNo = useMemo(() => groupBy(scopedTransactions, (tx) => tx.srcNo), [scopedTransactions]);
 
   // A dealer sees only the master cards with at least one transaction in
   // the database; cards that never took ration are left out of the list and
   // every count. Until transactions load there is nothing to check against,
-  // so the full master shows. The admin's all-dealers view is not filtered.
+  // so the full master shows. The admin's all-dealers view is every
+  // dealer's list put together the same way.
   const allCustomers = useMemo(
-    () => (showDealerColumn ? masterCustomers : myCustomers(masterCustomers, transactions, dealerFpsId)),
+    () => (showDealerColumn ? allDealersCustomers(masterCustomers, transactions) : myCustomers(masterCustomers, transactions, dealerFpsId)),
     [showDealerColumn, masterCustomers, transactions, dealerFpsId]
   );
   const hidden = showDealerColumn
@@ -117,11 +126,11 @@ export default function CustomersPage() {
         scheme: card?.scheme ?? latest.scheme,
         notInMaster: true as const,
       };
-      (latestHomeFps(txns) ? other : unlisted).push(row);
+      (latestHomeFps(allTxnsBySrcNo.get(srcNo) ?? txns) ? other : unlisted).push(row);
     }
     const bySrc = (a: Customer, b: Customer) => a.srcNo.localeCompare(b.srcNo);
     return { otherShopFamilies: other.sort(bySrc), unlistedCards: unlisted.sort(bySrc) };
-  }, [allCustomers, masterCustomers, txnsBySrcNo]);
+  }, [allCustomers, masterCustomers, txnsBySrcNo, allTxnsBySrcNo]);
 
   const customers = useMemo<(Customer & { notInMaster?: boolean })[]>(() => {
     if (cardFilter === "active") return allCustomers.filter((c) => !c.disabled);
@@ -134,35 +143,35 @@ export default function CustomersPage() {
   }, [allCustomers, cardFilter, otherShopFamilies, unlistedCards, otherFpsCards, notInLatestCards]);
   const disabledCount = useMemo(() => allCustomers.filter((c) => c.disabled).length, [allCustomers]);
   const activeCount = allCustomers.length - disabledCount;
-  // Active customers with a transaction in the current ration month.
-  const tookThisMonth = useMemo(() => {
-    const month = getCurrentMonth();
-    const took = new Set(transactions.filter((tx) => rationMonth(tx) === month).map((tx) => tx.srcNo));
-    return allCustomers.filter((c) => !c.disabled && took.has(c.srcNo)).length;
-  }, [allCustomers, transactions]);
-  const activeCollectedCount = useMemo(() => {
-    const collected = new Set(transactions.filter((t) => t.wheat > 0).map((t) => t.srcNo));
-    return allCustomers.filter((c) => !c.disabled && collected.has(c.srcNo)).length;
-  }, [allCustomers, transactions]);
+  // Active customers who took anything in the selected month (the current
+  // one while all months are shown), and over the period shown.
+  const tookMonth = monthFilter === "ALL" ? getCurrentMonth() : monthFilter;
+  const activeWhoTook = useMemo(() => {
+    const count = (txns: Transaction[]) => {
+      const took = new Set(txns.map((tx) => tx.srcNo));
+      return allCustomers.filter((c) => !c.disabled && took.has(c.srcNo)).length;
+    };
+    return { month: count(transactions.filter((tx) => rationMonth(tx) === tookMonth)), period: count(scopedTransactions) };
+  }, [allCustomers, transactions, scopedTransactions, tookMonth]);
 
   const customerStats = useMemo(() => {
     return customers.map((c) => {
       const txns = txnsBySrcNo.get(c.srcNo) ?? [];
-      const collected = txns.some((t) => t.wheat > 0);
+      const allTxns = allTxnsBySrcNo.get(c.srcNo) ?? [];
       return {
         ...c,
-        homeFps: latestHomeFps(txns),
-        collectionStatus: collected ? "Collected" : "Pending",
+        homeFps: latestHomeFps(allTxns),
         txnCount: txns.length,
         totalWheat: txns.reduce((s, t) => s + t.wheat, 0),
         totalRice: txns.reduce((s, t) => s + t.rice, 0),
         totalSugar: txns.reduce((s, t) => s + t.sugar, 0),
         totalSaree: txns.reduce((s, t) => s + t.saree, 0),
         totalJowar: txns.reduce((s, t) => s + t.jowar, 0),
-        lastDispatched: lastDispatchedMonth(txns) || "—",
+        totalAmount: txns.reduce((s, t) => s + t.amount, 0),
+        lastDispatched: lastDispatchedMonth(allTxns) || "—",
       };
     });
-  }, [customers, txnsBySrcNo]);
+  }, [customers, txnsBySrcNo, allTxnsBySrcNo]);
 
   const filtered = useMemo(() => {
     if (!search) return customerStats;
@@ -374,15 +383,15 @@ export default function CustomersPage() {
           />
         )}
         <KPICard
-          label={t("customers.tookThisMonth", { month: getMonthName(parseInt(getCurrentMonth().slice(5), 10)) })}
-          value={tookThisMonth}
+          label={t("customers.tookThisMonth", { month: formatMonth(tookMonth) })}
+          value={activeWhoTook.month}
           sub={t("customers.tookThisMonthSub", { count: formatNumber(activeCount) })}
           color="green" icon="🛒"
         />
         <KPICard
           label={t("customers.coverage")}
-          value={activeCount > 0 ? `${((activeCollectedCount / activeCount) * 100).toFixed(1)}%` : "—"}
-          sub={t("customers.coverageSub")}
+          value={activeCount > 0 ? `${((activeWhoTook.period / activeCount) * 100).toFixed(1)}%` : "—"}
+          sub={`${t("customers.coverageSub")} · ${periodLabel(monthFilter, t("dashboard.allMonths"))}`}
           color="purple" icon="📈"
         />
       </div>
@@ -446,7 +455,11 @@ export default function CustomersPage() {
                 </span>
               )}
             </div>
-            <span className="text-xs text-gray-500">{formatNumber(filtered.length)} {t("customers.records")}</span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-gray-500">{formatNumber(filtered.length)} {t("customers.records")}</span>
+              <MonthFilter value={monthFilter} onChange={(v) => { setMonthFilter(v); setPage(0); }}
+                options={monthOptions} allLabel={t("dashboard.allMonths")} />
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-gray-200">
@@ -472,6 +485,7 @@ export default function CustomersPage() {
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.sugarKg")}</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.sareePkts")}</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.jowarKg")}</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("transactions.amount")} (₹)</th>
                   <th className="px-3 py-2.5 text-center whitespace-nowrap">{t("customers.action")}</th>
                 </tr>
               </thead>
@@ -562,6 +576,7 @@ export default function CustomersPage() {
                         <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalSugar)}</td>
                         <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalSaree)}</td>
                         <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalJowar)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalAmount)}</td>
                         <td className="px-3 py-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {!readOnly && c.notInMaster && !c.homeFps && (
                             <button
@@ -602,7 +617,7 @@ export default function CustomersPage() {
                       </tr>
                       {isOpen && hasMembers && (
                         <tr key={`${c.srcNo}-members`} className="bg-gray-50">
-                          <td colSpan={showDealerColumn ? 20 : 19} className="px-6 py-3">
+                          <td colSpan={showDealerColumn ? 21 : 20} className="px-6 py-3">
                             {(c.approvalDate || c.approvedBy || c.portalMobile || c.sourceFpsName) && (
                               <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600">
                                 {c.sourceFpsName && <span>{t("customers.sourceFps")}: <b>{c.sourceFpsName}</b> <span className="font-mono">({c.sourceFpsId})</span></span>}
@@ -670,7 +685,7 @@ export default function CustomersPage() {
                 })}
                 {paged.length === 0 && (
                   <tr>
-                    <td colSpan={showDealerColumn ? 20 : 19} className="px-4 py-12 text-center text-gray-400">
+                    <td colSpan={showDealerColumn ? 21 : 20} className="px-4 py-12 text-center text-gray-400">
                       {t("customers.noRecordsFound")}
                     </td>
                   </tr>

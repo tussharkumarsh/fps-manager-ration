@@ -4,11 +4,11 @@ import { useState, useMemo, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, TabGroup, DateRangeFilter, EmptyState, ColumnPicker, MonthFilter, type Column } from "@/components/ui";
-import { calculateDailySummary, getMonthName, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, activeCustomers, rationMonth } from "@/lib/utils";
+import { calculateDailySummary, countFamilies, periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, activeCustomers, rationMonth } from "@/lib/utils";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { DailySummary, Transaction } from "@/types";
-import { myCustomers } from "@/lib/familySummary";
+import { allDealersCustomers, myCustomers } from "@/lib/familySummary";
 import { MultiTransactionReport } from "@/components/reports/MultiTransactionReport";
 import { PendingListTab } from "@/components/reports/PendingListTab";
 import { GoshwaraTab } from "@/components/reports/GoshwaraTab";
@@ -31,7 +31,7 @@ export default function ReportsPage() {
     () =>
       activeCustomers(
         aggregateMode
-          ? allCustomers
+          ? allDealersCustomers(allCustomers, transactions)
           : myCustomers(allCustomers, transactions, viewingDealer?.fpsId ?? settings.fpsId)
       ),
     [aggregateMode, allCustomers, transactions, viewingDealer?.fpsId, settings.fpsId]
@@ -106,12 +106,13 @@ export default function ReportsPage() {
   const dailyWithTotals = useMemo(() => {
     const totals: DailySummary = {
       date: "TOTAL",
-      phhFamilies: dailySummary.reduce((s, r) => s + r.phhFamilies, 0),
+      // Families are distinct over the whole period: one served on two days counts once.
+      phhFamilies: countFamilies(scopedTransactions.filter((t) => t.scheme === "PHH")),
       phhWheat: dailySummary.reduce((s, r) => s + r.phhWheat, 0),
       phhRice: dailySummary.reduce((s, r) => s + r.phhRice, 0),
       phhSugar: dailySummary.reduce((s, r) => s + r.phhSugar, 0),
       phhJowar: dailySummary.reduce((s, r) => s + r.phhJowar, 0),
-      aayFamilies: dailySummary.reduce((s, r) => s + r.aayFamilies, 0),
+      aayFamilies: countFamilies(scopedTransactions.filter((t) => t.scheme === "AAY")),
       aayWheat: dailySummary.reduce((s, r) => s + r.aayWheat, 0),
       aayRice: dailySummary.reduce((s, r) => s + r.aayRice, 0),
       aaySugar: dailySummary.reduce((s, r) => s + r.aaySugar, 0),
@@ -121,17 +122,14 @@ export default function ReportsPage() {
       totalRice: dailySummary.reduce((s, r) => s + r.totalRice, 0),
       totalSugar: dailySummary.reduce((s, r) => s + r.totalSugar, 0),
       totalJowar: dailySummary.reduce((s, r) => s + r.totalJowar, 0),
+      totalAmount: dailySummary.reduce((s, r) => s + r.totalAmount, 0),
       totalTransactions: dailySummary.reduce((s, r) => s + r.totalTransactions, 0),
-      // Distinct over the whole period: a family served on two days counts once.
-      totalFamilies: new Set(scopedTransactions.map((t) => t.srcNo)).size,
+      totalFamilies: countFamilies(scopedTransactions),
     };
     return [...dailySummary, totals];
   }, [dailySummary, scopedTransactions]);
 
-  const monthLabel =
-    monthFilter !== "ALL"
-      ? monthOptions.find((m) => m.value === monthFilter)?.label || monthFilter
-      : `${getMonthName(parseInt(settings.month))} ${settings.year}`;
+  const monthLabel = periodLabel(monthFilter, t("dashboard.allMonths"), fromDate, toDate);
 
   /** Render the print-only tables for the chosen scheme(s), then open the print dialog. */
   const printSchemeReport = (scheme: "ALL" | "PHH" | "AAY") => {
@@ -163,6 +161,7 @@ export default function ReportsPage() {
     { key: "totalRice", label: `${t("reports.total")} ${t("transactions.rice")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
     { key: "totalSugar", label: `${t("reports.total")} ${t("transactions.sugar")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
     { key: "totalJowar", label: `${t("reports.total")} ${t("transactions.jowar")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
+    { key: "totalAmount", label: `${t("reports.total")} ${t("transactions.amount")} (₹)`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
     { key: "totalTransactions", label: "Total Txns", align: "right", mono: true },
     { key: "totalFamilies", label: t("reports.familiesServed"), align: "right", mono: true,
       render: (v) => <strong className="text-emerald-700">{formatNumber(Number(v))}</strong> },

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
-import { dateOnly, formatDate, formatNumber } from "@/lib/utils";
+import { countFamilies, dateOnly, formatDate, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { ManualGoshwara, Transaction } from "@/types";
 
@@ -29,15 +29,22 @@ export function GoshwaraTab({
   const goshwaraRows = useMemo(() => {
     const phh = scopedTransactions.filter((tx) => tx.scheme === "PHH");
     const aay = scopedTransactions.filter((tx) => tx.scheme === "AAY");
+    const days = (txs: Transaction[]) => new Set(txs.map((tx) => dateOnly(tx.date))).size;
+    const portability = (txs: Transaction[]) => txs.filter((tx) => tx.portability !== "Self").length;
+    const row = (key: string, label: string, count: (txs: Transaction[]) => number) =>
+      // The total is counted over both schemes together: a day both were
+      // served on is one day, so it isn't the two columns added up.
+      ({ key, label, phh: count(phh), aay: count(aay), total: count(scopedTransactions) });
+    const qty = (item: "wheat" | "rice" | "sugar" | "jowar" | "saree") => (txs: Transaction[]) => txs.reduce((s, tx) => s + tx[item], 0);
     return [
-      { key: "families", label: t("reports.familiesServed"), phh: phh.filter((tx) => tx.wheat > 0).length, aay: aay.filter((tx) => tx.wheat > 0).length },
-      { key: "wheat", label: t("reports.wheatDistributed"), phh: phh.reduce((s, tx) => s + tx.wheat, 0), aay: aay.reduce((s, tx) => s + tx.wheat, 0) },
-      { key: "rice", label: t("reports.riceDistributed"), phh: phh.reduce((s, tx) => s + tx.rice, 0), aay: aay.reduce((s, tx) => s + tx.rice, 0) },
-      { key: "sugar", label: `${t("transactions.sugar")} (Kg)`, phh: phh.reduce((s, tx) => s + tx.sugar, 0), aay: aay.reduce((s, tx) => s + tx.sugar, 0) },
-      { key: "jowar", label: `${t("transactions.jowar")} (Kg)`, phh: phh.reduce((s, tx) => s + tx.jowar, 0), aay: aay.reduce((s, tx) => s + tx.jowar, 0) },
-      { key: "saree", label: `${t("transactions.saree")} (Pkts)`, phh: 0, aay: aay.reduce((s, tx) => s + tx.saree, 0) },
-      { key: "portability", label: t("reports.portabilityTxns"), phh: phh.filter((tx) => tx.portability !== "Self").length, aay: aay.filter((tx) => tx.portability !== "Self").length },
-      { key: "activeDays", label: t("reports.activeDays"), phh: new Set(phh.map((tx) => dateOnly(tx.date))).size, aay: new Set(aay.map((tx) => dateOnly(tx.date))).size },
+      row("families", t("reports.familiesServed"), countFamilies),
+      row("wheat", t("reports.wheatDistributed"), qty("wheat")),
+      row("rice", t("reports.riceDistributed"), qty("rice")),
+      row("sugar", `${t("transactions.sugar")} (Kg)`, qty("sugar")),
+      row("jowar", `${t("transactions.jowar")} (Kg)`, qty("jowar")),
+      row("saree", `${t("transactions.saree")} (Pkts)`, qty("saree")),
+      row("portability", t("reports.portabilityTxns"), portability),
+      row("activeDays", t("reports.activeDays"), days),
     ];
   }, [scopedTransactions, t]);
 
@@ -156,7 +163,7 @@ export function GoshwaraTab({
               <td className="px-4 py-3 font-medium">{row.label}</td>
               <td className="px-4 py-3 text-right font-mono">{formatNumber(row.phh)}</td>
               <td className="px-4 py-3 text-right font-mono">{formatNumber(row.aay)}</td>
-              <td className="px-4 py-3 text-right font-mono font-bold">{formatNumber(row.phh + row.aay)}</td>
+              <td className="px-4 py-3 text-right font-mono font-bold">{formatNumber(row.total)}</td>
             </tr>
           ))}
         </tbody>
@@ -210,7 +217,8 @@ export function GoshwaraTab({
                     </td>
                   ))}
                   <td className="px-4 py-3 text-right font-mono font-bold">
-                    {formatNumber(manualNum(row.key, "phh") + manualNum(row.key, "aay"))}
+                    {/* Days can't be added up across schemes, and only the two are entered. */}
+                    {row.key === "activeDays" ? "—" : formatNumber(manualNum(row.key, "phh") + manualNum(row.key, "aay"))}
                   </td>
                 </tr>
               ))}

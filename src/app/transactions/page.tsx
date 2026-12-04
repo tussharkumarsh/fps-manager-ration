@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, DateRangeFilter, EmptyState, MonthFilter } from "@/components/ui";
-import { getMonthName, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
+import { periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { exportRowsToPdf } from "@/lib/pdfExport";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -61,6 +61,7 @@ export default function TransactionsPage() {
     sugar: filtered.reduce((s, t) => s + t.sugar, 0),
     saree: filtered.reduce((s, t) => s + t.saree, 0),
     jowar: filtered.reduce((s, t) => s + t.jowar, 0),
+    amount: filtered.reduce((s, t) => s + t.amount, 0),
   }), [filtered]);
 
   const handleExportPdf = () => {
@@ -122,7 +123,7 @@ export default function TransactionsPage() {
         <div>
           <h1 className="text-xl font-bold">📋 {t("transactions.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {getMonthName(parseInt(settings.month))} {settings.year} ·{" "}
+            {periodLabel(monthFilter, t("transactions.allMonths"), fromDate, toDate)} ·{" "}
             {formatNumber(filtered.length)} of {formatNumber(transactions.length)} records
           </p>
         </div>
@@ -173,12 +174,13 @@ export default function TransactionsPage() {
       </div>
 
       {/* Totals bar */}
-      <div className="flex gap-6 text-xs text-gray-600 bg-gray-100 rounded-lg px-4 py-2.5">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600 bg-gray-100 rounded-lg px-4 py-2.5">
         <span>{t("transactions.wheat")}: <strong className="font-mono text-gray-900">{formatNumber(totals.wheat)} Kg</strong></span>
         <span>{t("transactions.rice")}: <strong className="font-mono text-gray-900">{formatNumber(totals.rice)} Kg</strong></span>
         <span>{t("transactions.sugar")}: <strong className="font-mono text-gray-900">{formatNumber(totals.sugar)} Kg</strong></span>
         <span>{t("transactions.saree")}: <strong className="font-mono text-gray-900">{totals.saree > 0 ? `${formatNumber(totals.saree)} Pkts` : "N/A"}</strong></span>
         <span>{t("transactions.jowar")}: <strong className="font-mono text-gray-900">{totals.jowar > 0 ? `${formatNumber(totals.jowar)} Kg` : "N/A"}</strong></span>
+        <span>{t("transactions.amount")}: <strong className="font-mono text-gray-900">₹{formatNumber(totals.amount)}</strong></span>
       </div>
 
       <DataTable<TransactionRow>

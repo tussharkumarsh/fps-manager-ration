@@ -50,6 +50,18 @@ export function myCustomers(customers: Customer[], transactions: Transaction[], 
 }
 
 /**
+ * Every dealer's real customers together (the admin's all-dealers view):
+ * myCustomers of each, so another shop's cards and old cards that are not
+ * counted for a dealer are not counted here either.
+ */
+export function allDealersCustomers<C extends Customer & { fpsId?: string }>(customers: C[], transactions: Transaction[]): C[] {
+  const txnsOf = groupBy(transactions, (t) => t.fpsId ?? "");
+  return Array.from(groupBy(customers, (c) => c.fpsId ?? "").entries()).flatMap(
+    ([fpsId, cards]) => myCustomers(cards, txnsOf.get(fpsId) ?? [], fpsId) as C[]
+  );
+}
+
+/**
  * Own master cards left out of the dealer's list: in "file" mode those not
  * in his latest own file; in "transactions" mode those with no transaction.
  */

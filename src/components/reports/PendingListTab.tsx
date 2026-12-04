@@ -8,8 +8,8 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, Transaction } from "@/types";
 
 /**
- * Reports → Pending List: the dealer's active customers who took no wheat in
- * the period, with their last month of collection; a dealer can disable or
+ * Reports → Pending List: the dealer's active customers who took nothing in
+ * the period (the dashboard's "Not Taken"), with their last month of collection; a dealer can disable or
  * re-enable a card from here.
  */
 export function PendingListTab({
@@ -29,7 +29,7 @@ export function PendingListTab({
   const [disableTarget, setDisableTarget] = useState<Customer | null>(null);
 
   const pendingCustomers = useMemo(() => {
-    const collected = new Set(scopedTransactions.filter((t) => t.wheat > 0).map((t) => t.srcNo));
+    const collected = new Set(scopedTransactions.map((t) => t.srcNo));
     const bySrcNo = groupBy(transactions, (tx) => tx.srcNo);
     return customers
       .filter((c) => !collected.has(c.srcNo))

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
+import { allDealersCustomers, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
 import type { Customer, Transaction } from "@/types";
 
 const cust = (srcNo: string, scheme: "PHH" | "AAY", disabled = false): Customer => ({
@@ -212,4 +212,21 @@ test("familySummary counts disabled master cards too, so registered = active + d
   const s = familySummary([tx("A1", "AAY", "2026-11-01 10:00")], master);
   assert.deepEqual(s.registered, { total: 2, phh: 1, aay: 1 }); // active
   assert.deepEqual(s.disabledRegistered, { total: 2, phh: 1, aay: 1 });
+});
+
+test("allDealersCustomers counts for each dealer only his own cards", () => {
+  const AT = "2026-11-28T10:00:00.000Z";
+  const card = (fpsId: string, srcNo: string, extra: Partial<Customer> = {}) => ({ srcNo, name: srcNo, fpsId, ...extra });
+  const sold = (fpsId: string, srcNo: string) => ({ fpsId, srcNo, date: "2026-11-01 10:00", portability: "Self" }) as Transaction;
+  const out = allDealersCustomers(
+    [
+      card("D1", "own", { sourceFpsId: "D1", portalSyncedAt: AT }),
+      card("D1", "old"), // not in D1's latest file
+      card("D1", "other-shop", { sourceFpsId: "D9", portalSyncedAt: AT }),
+      card("D2", "took"), // D2 has no file: his cards with a transaction
+      card("D2", "never-took"),
+    ],
+    [sold("D1", "old"), sold("D2", "took"), sold("D1", "never-took")]
+  );
+  assert.deepEqual(out.map((c) => c.srcNo), ["own", "took"]);
 });

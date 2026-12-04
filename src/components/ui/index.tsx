@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { cn, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+import type { StockFigure } from "@/types";
 
 // ─── KPI Card ───
 /**
@@ -120,9 +121,13 @@ export function Badge({ text, variant }: { text: string; variant?: string }) {
 }
 
 // ─── Stock Card ───
-/** An item's received / distributed / balance figures. */
+/**
+ * An item's received / distributed / balance figures. `source` says what
+ * "received" is (see StockFigure); `opening` and `allotted` add a line so
+ * that opening + received − distributed can be followed to the balance.
+ */
 export function StockCard({
-  name, unit, received, distributed, balance, balanceLabel,
+  name, unit, received, distributed, balance, balanceLabel, source = "register", opening, allotted,
 }: {
   name: string;
   unit: string;
@@ -130,10 +135,18 @@ export function StockCard({
   distributed: number;
   balance: number;
   balanceLabel: string;
+  source?: StockFigure["source"];
+  opening?: number;
+  allotted?: number;
 }) {
   const { t } = useTranslation();
+  const inLabel = source === "allotment" ? "inventory.allotted" : source === "mixed" ? "inventory.receivedOrAllotted" : "inventory.received";
+  const notes = [
+    opening !== undefined && `${t("inventory.opening")} ${formatNumber(opening)}`,
+    allotted !== undefined && `${t("inventory.allotted")} ${formatNumber(allotted)}`,
+  ].filter(Boolean);
   const figures = [
-    { label: t("inventory.received"), value: received, tone: "text-blue-600" },
+    { label: t(inLabel), value: received, tone: "text-blue-600" },
     { label: t("inventory.distributed"), value: distributed, tone: "text-emerald-600" },
     { label: balanceLabel, value: balance, tone: "text-violet-600" },
   ];
@@ -151,6 +164,7 @@ export function StockCard({
           </div>
         ))}
       </div>
+      {notes.length > 0 && <div className="mt-2 pt-2 border-t border-gray-100 text-[10px] text-gray-500">{notes.join(" · ")}</div>}
     </div>
   );
 }
@@ -283,10 +297,12 @@ export function DataTable<T extends object>({
     });
   }, [filtered, sortCol, sortDir]);
 
-  const paged = sorted.slice(page * pageSize, (page + 1) * pageSize);
   const totalPages = Math.ceil(sorted.length / pageSize);
-
-  useEffect(() => setPage(0), [filter]);
+  // A filter outside the table (e.g. the month) can leave fewer pages than
+  // the one being looked at: start again from the first, never an empty one.
+  useEffect(() => setPage(0), [filter, data.length]);
+  const current = Math.min(page, Math.max(0, totalPages - 1));
+  const paged = sorted.slice(current * pageSize, (current + 1) * pageSize);
 
   const handleSort = (key: string) => {
     if (sortCol === key) {
@@ -388,7 +404,7 @@ export function DataTable<T extends object>({
         </table>
       </div>
 
-      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      <Pagination page={current} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 }

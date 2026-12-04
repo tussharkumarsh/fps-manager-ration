@@ -86,7 +86,7 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
  * + own cards not in the latest file / master) as a share of every
  * registered family, shown large with the parts that make it up.
  */
-function CoverageCard({ s, fileMode }: { s: FamilySummary; fileMode: boolean }) {
+function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; fileMode: boolean; dealersWithoutList: string[] }) {
   const { t } = useTranslation();
   const registered = allRegistered(s).total;
   const took = s.collected.total + s.otherShop.total + s.unlisted.total;
@@ -101,10 +101,17 @@ function CoverageCard({ s, fileMode }: { s: FamilySummary; fileMode: boolean }) 
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <div>
           <div className="text-[13px] font-medium text-apple-secondary">📈 {t("dashboard.coverage")}</div>
-          <div className="mt-1 text-5xl font-bold tracking-tight font-mono text-blue-600">{value.toFixed(2)}%</div>
+          <div className="mt-1 text-5xl font-bold tracking-tight font-mono text-blue-600">{registered > 0 ? `${value.toFixed(2)}%` : "—"}</div>
           <div className="mt-1 text-xs text-gray-500">
-            {t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })}
+            {registered > 0
+              ? t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })
+              : t("dashboard.coverageNoList")}
           </div>
+          {dealersWithoutList.length > 0 && (
+            <div className="mt-1 text-xs text-amber-700">
+              ⚠️ {t("dashboard.coverageExcludes", { dealers: dealersWithoutList.join(", ") })}
+            </div>
+          )}
         </div>
         <div className="flex-1 min-w-[240px]">
           <div className="flex h-2.5 rounded-full bg-gray-100 overflow-hidden">
@@ -130,9 +137,12 @@ type ListTab = "pending" | "otherShop" | "unlisted" | "disabled";
 type SchemeFilter = "ALL" | "PHH" | "AAY";
 
 export function FamilySummarySection({
-  summary, isAllMonths, monthCount, fileMode = false,
+  summary, coverage, dealersWithoutList, isAllMonths, monthCount, fileMode = false,
 }: {
   summary: FamilySummary; isAllMonths: boolean; monthCount: number;
+  /** The families the coverage percentage is about: `summary` without dealers that have no customer list. */
+  coverage: FamilySummary;
+  dealersWithoutList: string[];
   /** The dealer's customers are his latest government file's cards. */
   fileMode?: boolean;
 }) {
@@ -208,7 +218,7 @@ export function FamilySummarySection({
           </div>
         </div>
 
-        <CoverageCard s={s} fileMode={fileMode} />
+        <CoverageCard s={coverage} fileMode={fileMode} dealersWithoutList={dealersWithoutList} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <KPICard accent="border-l-violet-500" icon="📋" label={t("dashboard.registeredFamilies")}

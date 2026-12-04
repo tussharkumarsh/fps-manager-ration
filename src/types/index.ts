@@ -112,6 +112,8 @@ export interface BeneficiaryImport extends BeneficiaryMeta {
 }
 
 export interface Transaction {
+  /** The shop it was recorded at. */
+  fpsId?: string;
   id: string;
   slNo: number;
   srcNo: string;
@@ -169,11 +171,13 @@ export interface ScmSyncLog {
 
 export interface DailySummary {
   date: string;
+  /** Distinct PHH ration cards served, whatever they took. */
   phhFamilies: number;
   phhWheat: number;
   phhRice: number;
   phhSugar: number;
   phhJowar: number;
+  /** Distinct AAY ration cards served, whatever they took. */
   aayFamilies: number;
   aayWheat: number;
   aayRice: number;
@@ -184,6 +188,7 @@ export interface DailySummary {
   totalRice: number;
   totalSugar: number;
   totalJowar: number;
+  totalAmount: number;
   totalTransactions: number;
   /** Distinct ration cards (families) served — a family with two visits counts once. */
   totalFamilies: number;
@@ -208,6 +213,19 @@ export interface ChartDataPoint {
   jowar: number;
   phh: number;
   aay: number;
+}
+
+/** A commodity's stock for a ration month (or all months), from the backend's saved data. */
+export interface StockFigure {
+  key: "wheat" | "rice" | "sugar" | "jowar" | "saree";
+  /** "register": the government's stock register; "allotment": only the SCM allotment is known; "mixed": dealers differ. */
+  source: "register" | "allotment" | "mixed";
+  allotted: number;
+  opening: number;
+  /** What came in; with source "allotment", the allotted quantity. */
+  received: number;
+  distributed: number;
+  closing: number;
 }
 
 export interface InventoryItem {

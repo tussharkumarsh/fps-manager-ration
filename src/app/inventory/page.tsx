@@ -9,10 +9,13 @@ import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { formatNumber, getMonthName } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import type { GovStockRegisterEntry, InventoryItem, InventoryLedgerEntry } from "@/types";
+import type { GovStockRegisterEntry, InventoryItem, InventoryLedgerEntry, StockFigure } from "@/types";
 import { canonicalCommodity, extraGovCommodities, govStockByCommodity } from "@/lib/govStock";
 
 interface AggregateRow extends InventoryLedgerEntry {
+  opening: number;
+  /** "manual": the dealer's own entry, for items the government doesn't track. */
+  source: StockFigure["source"] | "manual";
   dealerName: string;
   itemName: string;
   unit: string;
@@ -127,11 +130,13 @@ export default function InventoryPage() {
   function figuresFor(item: InventoryItem, entry: InventoryLedgerEntry | undefined) {
     const gov = govByCommodity.get(canonicalCommodity(item.name)) ?? (item.txField ? govByCommodity.get(item.txField) : undefined);
     if (gov) {
-      return { allotted: gov.allotted, allottedByScheme: gov.allottedByScheme, opening: gov.opening, received: gov.received, distributed: gov.issued, closing: gov.closing, fromGov: true };
+      return { allotted: gov.allotted, allottedByScheme: gov.allottedByScheme, opening: gov.opening, received: gov.received, distributed: gov.issued, closing: gov.closing, fromGov: true, source: "register" as const };
     }
     const received = receivedFor(item.txField, entry?.received ?? 0);
     const distributed = entry?.distributed ?? 0;
-    return { allotted: 0, allottedByScheme: {} as Record<string, number>, opening: 0, received, distributed, closing: received - distributed, fromGov: false };
+    // Without the register a linked item's quantity is only the SCM allotment.
+    const source = item.txField ? ("allotment" as const) : ("register" as const);
+    return { allotted: item.txField ? received : 0, allottedByScheme: {} as Record<string, number>, opening: 0, received, distributed, closing: received - distributed, fromGov: false, source };
   }
 
   async function loadGovStock() {
@@ -313,12 +318,15 @@ export default function InventoryPage() {
   // every item's unit together would be meaningless.
   const itemSummaries = useMemo(() => {
     if (aggregateMode) {
-      const byItem = new Map<string, { name: string; unit: string; received: number; distributed: number; closing: number; }>();
+      const byItem = new Map<string, { name: string; unit: string; source: StockFigure["source"]; opening: number; received: number; distributed: number; closing: number; }>();
       for (const row of aggregateRows) {
         const existing = byItem.get(row.itemName);
+        const source = row.source === "manual" ? "register" : row.source;
         byItem.set(row.itemName, {
           name: row.itemName,
           unit: row.unit,
+          source: existing && existing.source !== source ? "mixed" : source,
+          opening: (existing?.opening ?? 0) + row.opening,
           received: (existing?.received ?? 0) + row.received,
           distributed: (existing?.distributed ?? 0) + row.distributed,
           closing: (existing?.closing ?? 0) + row.closing,
@@ -328,11 +336,13 @@ export default function InventoryPage() {
     }
     const fromItems = inventoryItems.map((item) => {
       const f = figuresFor(item, ledgerByItem.get(item.id));
-      return { name: item.name, unit: item.unit, received: f.received, distributed: f.distributed, closing: f.closing };
+      return { name: item.name, unit: item.unit, source: f.source, opening: f.opening, received: f.received, distributed: f.distributed, closing: f.closing };
     });
     const fromRegisterOnly = extraGovStock.map((e) => ({
       name: e.name,
       unit: e.unit,
+      source: "register" as const,
+      opening: e.opening,
       received: e.received,
       distributed: e.issued,
       closing: e.closing,
@@ -345,7 +355,8 @@ export default function InventoryPage() {
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
       {itemSummaries.map((s) => (
         <StockCard key={s.name} name={s.name} unit={s.unit} received={s.received}
-          distributed={s.distributed} balance={s.closing} balanceLabel={t("inventory.closing")} />
+          distributed={s.distributed} balance={s.closing} balanceLabel={t("inventory.closing")}
+          source={s.source} opening={s.source === "allotment" ? undefined : s.opening} />
       ))}
     </div>
   );
@@ -415,7 +426,7 @@ export default function InventoryPage() {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr>
-                      {[t("inventory.dealer"), t("inventory.item"), t("inventory.unit"), t("inventory.received"), t("inventory.distributed"), t("inventory.closing")].map((h) => (
+                      {[t("inventory.dealer"), t("inventory.item"), t("inventory.unit"), t("inventory.opening"), t("inventory.received"), t("inventory.distributed"), t("inventory.closing")].map((h) => (
                         <th
                           key={h}
                           className="table-head px-3 py-2.5 whitespace-nowrap text-right first:text-left"
@@ -434,7 +445,11 @@ export default function InventoryPage() {
                         <td className="px-3 py-2 font-semibold text-gray-800">{row.dealerName}</td>
                         <td className="px-3 py-2 text-gray-700">{row.itemName}</td>
                         <td className="px-3 py-2 text-right text-gray-500">{row.unit}</td>
-                        <td className="px-3 py-2 text-right font-mono">{formatNumber(row.received)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-gray-500">{row.source === "allotment" ? "—" : formatNumber(row.opening)}</td>
+                        <td className="px-3 py-2 text-right font-mono">
+                          {formatNumber(row.received)}
+                          {row.source === "allotment" && <div className="text-[10px] text-amber-700">{t("inventory.allotted")}</div>}
+                        </td>
                         <td className="px-3 py-2 text-right font-mono">{formatNumber(row.distributed)}</td>
                         <td className="px-3 py-2 text-right font-mono font-bold text-blue-700">
                           {formatNumber(row.closing)}
@@ -497,7 +512,7 @@ export default function InventoryPage() {
                         </td>
                         <td className="px-3 py-2 text-right text-gray-500">{item.unit}</td>
                         <td className="px-3 py-2 text-right font-mono text-gray-500">
-                          {f.fromGov && f.allotted ? formatNumber(f.allotted) : "—"}
+                          {f.allotted ? formatNumber(f.allotted) : "—"}
                           <SchemeSplit split={f.allottedByScheme} />
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-gray-500">{f.fromGov ? formatNumber(f.opening) : "—"}</td>
@@ -505,9 +520,8 @@ export default function InventoryPage() {
                           {f.fromGov ? (
                             <span className="font-mono" title={t("inventory.govSource")}>{formatNumber(f.received)}</span>
                           ) : linkedToScm ? (
-                            <span className="font-mono" title="From SCM inventory (govt portal) sync">
-                              {formatNumber(f.received)}
-                            </span>
+                            // Only the allotment is known until the register is saved.
+                            <span className="font-mono text-gray-400">—</span>
                           ) : (
                             <input
                               type="number"

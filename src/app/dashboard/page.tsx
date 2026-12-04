@@ -8,8 +8,8 @@ import {
 } from "recharts";
 import { useStore } from "@/store/useStore";
 import { EmptyState, MiniStat, MonthFilter, StockCard } from "@/components/ui";
-import { calculateMonthlyStats, calculateChartData, formatMonth, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
-import { familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
+import { calculateMonthlyStats, calculateChartData, periodLabel, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
+import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
 import { monthlyTransactionBreakdown } from "@/lib/multiTransactions";
 import Link from "next/link";
 import { FamilySummarySection, MonthWiseFamilyTable } from "@/components/dashboard/FamilySummary";
@@ -17,105 +17,43 @@ import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
-import type { InventoryItem, InventoryLedgerEntry } from "@/types";
+import type { Customer, StockFigure, Transaction } from "@/types";
 
 const COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#dc2626", "#0891b2"];
 
-interface StockRow {
-  name: string;
-  unit: string;
-  received: number;
-  distributed: number;
-}
+const STOCK_ITEMS = [
+  { key: "wheat", unit: "Kg", icon: "🌾" },
+  { key: "rice", unit: "Kg", icon: "🍚" },
+  { key: "sugar", unit: "Kg", icon: "🧂" },
+  { key: "jowar", unit: "Kg", icon: "🌽" },
+  { key: "saree", unit: "Pcs", icon: "👘" },
+] as const;
 
-// Per-item received/distributed as stored in the inventory ledger. This is
-// the fallback "received" source for items the SCM portal doesn't track
-// (e.g. Saree Kit) — for wheat/rice/sugar/jowar, useScmReceived below
-// overrides it with the real govt-sourced figure. In aggregate (all-dealers)
-// mode the backend has already put every dealer's saved SCM figure in.
-function useInventorySnapshot(month: string, year: string, viewingFpsId: string | undefined, aggregateMode: boolean) {
-  const [stock, setStock] = useState<StockRow[]>([]);
+/** Saved stock figures for a ration month ("YYYY-MM") or "ALL"; null while loading or when they can't be read. */
+function useStock(monthFilter: string, viewingFpsId: string | undefined, ready: boolean) {
+  const [loaded, setLoaded] = useState<{ key: string; stock: StockFigure[] } | null>(null);
+  const key = `${viewingFpsId ?? ""}|${monthFilter}`;
 
   useEffect(() => {
+    if (!ready) return;
     let cancelled = false;
-    (async () => {
-      try {
-        if (aggregateMode) {
-          const res = await apiFetch(`/api/inventory?year=${year}&month=${month}`);
-          const data = await res.json();
-          if (!res.ok || cancelled) return;
-          const byItem = new Map<string, StockRow>();
-          for (const row of data.rows as (InventoryLedgerEntry & { itemName: string; unit: string })[]) {
-            const existing = byItem.get(row.itemName);
-            byItem.set(row.itemName, {
-              name: row.itemName,
-              unit: row.unit,
-              received: (existing?.received ?? 0) + row.received,
-              distributed: (existing?.distributed ?? 0) + row.distributed,
-            });
-          }
-          setStock(Array.from(byItem.values()));
-          return;
-        }
-        const res = await apiFetch(withView(`/api/inventory?year=${year}&month=${month}`, viewingFpsId));
+    const [year, month] = monthFilter.split("-");
+    const query = monthFilter === "ALL" ? "month=ALL" : `year=${year}&month=${parseInt(month, 10)}`;
+    apiFetch(withView(`/api/inventory/stock?${query}`, viewingFpsId))
+      .then(async (res) => {
         const data = await res.json();
-        if (!res.ok || cancelled) return;
-        const items = data.items as InventoryItem[];
-        const ledger = data.ledger as InventoryLedgerEntry[];
-        const ledgerByItem = new Map(ledger.map((l) => [l.itemId, l]));
-        setStock(
-          items.map((item) => ({
-            name: item.name,
-            unit: item.unit,
-            received: ledgerByItem.get(item.id)?.received ?? 0,
-            distributed: ledgerByItem.get(item.id)?.distributed ?? 0,
-          }))
-        );
-      } catch {
+        if (!cancelled && res.ok) setLoaded({ key, stock: data.stock });
+      })
+      .catch(() => {
         // Non-fatal — the dashboard's main content doesn't depend on this.
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
-  }, [month, year, viewingFpsId, aggregateMode]);
+  }, [monthFilter, viewingFpsId, ready, key]);
 
-  return stock;
-}
-
-// Received quantities for the commodities the SCM portal tracks (wheat,
-// rice, sugar, jowar), summed across schemes (AAY + PHH). Not needed in
-// aggregate (all-dealers) mode: see useInventorySnapshot.
-function useScmReceived(month: string, year: string, viewingFpsId: string | undefined, aggregateMode: boolean) {
-  const [byCommodity, setByCommodity] = useState<Map<string, number>>(new Map());
-
-  useEffect(() => {
-    if (aggregateMode) {
-      setByCommodity(new Map());
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await apiFetch(withView(`/api/inventory/scm?year=${year}&month=${month}`, viewingFpsId));
-        const data = await res.json();
-        if (!res.ok || cancelled) return;
-        const map = new Map<string, number>();
-        for (const row of (data.rows || []) as { commodity: string; receivedQty: number }[]) {
-          const key = row.commodity.trim().toLowerCase();
-          map.set(key, (map.get(key) ?? 0) + (row.receivedQty || 0));
-        }
-        if (!cancelled) setByCommodity(map);
-      } catch {
-        // Non-fatal — the dashboard's main content doesn't depend on this.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [month, year, viewingFpsId, aggregateMode]);
-
-  return byCommodity;
+  // Never another month's or dealer's figures while the new ones load.
+  return loaded?.key === key ? loaded.stock : null;
 }
 
 /** Donut of a split, with each part's share in the legend (labels around the ring get cut off in a narrow card). */
@@ -139,7 +77,7 @@ function SplitPie({ data, colors }: { data: { name: string; value: number }[]; c
 }
 
 export default function DashboardPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const { transactions, customers: masterCustomers, settings, viewingDealer } = useStore();
   const { t } = useTranslation();
   const aggregateMode = session?.role === "admin" && !viewingDealer;
@@ -151,15 +89,7 @@ export default function DashboardPage() {
   const [monthFilter, setMonthFilter] = useState<string>(getCurrentMonth());
   const monthOptions = useMemo(() => getDistinctMonths(transactions), [transactions]);
 
-  // "All Months" has no single closing balance to show (each month's
-  // closing carries into the next, so summing them would double-count) —
-  // it shows the current standing stock instead, i.e. the account's
-  // default (real current) month. Picking a specific month shows the
-  // stock as it stood at the end of that month.
-  const [stockYear, stockMonth] =
-    monthFilter === "ALL" ? [settings.year, settings.month] : monthFilter.split("-").map((v) => String(parseInt(v, 10)));
-  const inventorySnapshot = useInventorySnapshot(stockMonth, stockYear, viewingDealer?.fpsId, aggregateMode);
-  const scmReceived = useScmReceived(stockMonth, stockYear, viewingDealer?.fpsId, aggregateMode);
+  const stock = useStock(monthFilter, viewingDealer?.fpsId, status === "authenticated");
 
   const scopedTransactions = useMemo(() => {
     if (monthFilter === "ALL") return transactions;
@@ -176,7 +106,7 @@ export default function DashboardPage() {
   const customers = useMemo(
     () =>
       aggregateMode
-        ? masterCustomers
+        ? allDealersCustomers(masterCustomers, transactions)
         : myCustomers(masterCustomers, transactions, viewingDealer?.fpsId ?? settings.fpsId),
     [aggregateMode, masterCustomers, transactions, viewingDealer?.fpsId, settings.fpsId]
   );
@@ -186,6 +116,21 @@ export default function DashboardPage() {
     () => familySummary(scopedTransactions, customers, masterCustomers),
     [scopedTransactions, customers, masterCustomers]
   );
+  // All dealers: one without a customer list has families served but none
+  // registered, so it can't be part of the coverage percentage.
+  const { coverage, dealersWithoutList } = useMemo(() => {
+    if (!aggregateMode) return { coverage: families, dealersWithoutList: [] as string[] };
+    const withList = new Set((customers as (Customer & { fpsId?: string })[]).map((c) => c.fpsId));
+    const without = new Map<string, string>();
+    for (const tx of scopedTransactions as (Transaction & { dealerName?: string })[]) {
+      if (tx.fpsId && !withList.has(tx.fpsId)) without.set(tx.fpsId, tx.dealerName || tx.fpsId);
+    }
+    if (without.size === 0) return { coverage: families, dealersWithoutList: [] as string[] };
+    return {
+      coverage: familySummary(scopedTransactions.filter((tx) => withList.has(tx.fpsId)), customers, masterCustomers),
+      dealersWithoutList: Array.from(without.values()),
+    };
+  }, [aggregateMode, families, customers, masterCustomers, scopedTransactions]);
   const monthlyFamilies = useMemo(
     () => monthlyFamilySummary(transactions, customers, masterCustomers),
     [transactions, customers, masterCustomers]
@@ -210,55 +155,39 @@ export default function DashboardPage() {
     [stats]
   );
 
-  const periodLabel = monthFilter === "ALL" ? t("dashboard.allMonths") : formatMonth(monthFilter);
+  const period = periodLabel(monthFilter, t("dashboard.allMonths"));
 
-  const stockAsOfLabel =
-    monthFilter === "ALL"
-      ? t("inventory.asOfNow")
-      : `${t("inventory.asOfEndOf")} ${getMonthName(parseInt(stockMonth))} ${stockYear}`;
-
-  const snapshotByName = useMemo(
-    () => new Map(inventorySnapshot.map((s) => [s.name.toLowerCase(), s])),
-    [inventorySnapshot]
-  );
-
-  // Received: SCM govt data for wheat/rice/sugar/jowar (summed across
-  // schemes); the inventory ledger's manually-entered figure for items the
-  // SCM portal doesn't track (e.g. Saree Kit). Distributed: always the
-  // actual quantity handed out per transactions.
-  const itemCards = useMemo(() => {
-    const defs: { key: string; label: string; unit: string; icon: string; distributed: number }[] = [
-      { key: "wheat", label: t("transactions.wheat"), unit: "Kg", icon: "🌾", distributed: stats.totalWheat },
-      { key: "rice", label: t("transactions.rice"), unit: "Kg", icon: "🍚", distributed: stats.totalRice },
-      { key: "sugar", label: t("transactions.sugar"), unit: "Kg", icon: "🧂", distributed: stats.totalSugar },
-      { key: "jowar", label: t("transactions.jowar"), unit: "Kg", icon: "🌽", distributed: stats.totalJowar },
-      {
-        key: "saree kit",
-        label: t("transactions.saree"),
-        unit: snapshotByName.get("saree kit")?.unit ?? "Pcs",
-        icon: "👘",
-        distributed: stats.totalSaree,
-      },
-    ];
-    return defs.map((d) => {
-      const scm = scmReceived.get(d.key);
-      const received = scm !== undefined ? scm : snapshotByName.get(d.key)?.received ?? 0;
-      return { ...d, received, remaining: received - d.distributed };
-    });
-  }, [stats, scmReceived, snapshotByName, t]);
+  const stockNote = !stock
+    ? t("common.loading")
+    : stock.some((f) => f.source === "allotment")
+      ? t("inventory.stockAllotmentOnly")
+      : stock.some((f) => f.source === "mixed")
+        ? t("inventory.stockMixed")
+        : t("inventory.govSource");
 
   const itemCardsSection = (
     <div className="card p-5">
-      <div className="flex items-baseline justify-between mb-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
         <h3 className="text-sm font-semibold">📦 {t("inventory.availableStock")}</h3>
-        <span className="text-xs text-gray-400">{stockAsOfLabel}</span>
+        <span className="text-xs text-gray-400">
+          {monthFilter === "ALL" ? t("inventory.stockAllMonths") : `${t("inventory.asOfEndOf")} ${period}`} · {stockNote}
+        </span>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-4">
-        {itemCards.map((s) => (
-          <StockCard key={s.key} name={`${s.icon} ${s.label}`} unit={s.unit} received={s.received}
-            distributed={s.distributed} balance={s.remaining} balanceLabel={t("inventory.remaining")} />
-        ))}
-      </div>
+      {stock && (
+        <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-4">
+          {STOCK_ITEMS.map((item) => {
+            const f = stock.find((x) => x.key === item.key);
+            if (!f) return null;
+            return (
+              <StockCard key={item.key} name={`${item.icon} ${t(`transactions.${item.key}`)}`} unit={item.unit}
+                received={f.received} distributed={f.distributed} balance={f.closing} balanceLabel={t("inventory.remaining")}
+                source={f.source}
+                opening={f.source !== "allotment" && monthFilter !== "ALL" ? f.opening : undefined}
+                allotted={f.source === "register" ? f.allotted : undefined} />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 
@@ -287,7 +216,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-xl font-bold">📊 {t("dashboard.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {scopeLabel} · {periodLabel} · {formatNumber(scopedTransactions.length)} record(s)
+            {scopeLabel} · {period} · {formatNumber(scopedTransactions.length)} record(s)
           </p>
         </div>
 
@@ -305,7 +234,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Item cards: received (SCM govt data) / distributed (transactions) / remaining */}
+      {/* Item cards: the government stock register's figures (see StockFigure) */}
       {itemCardsSection}
 
       {/* Family summary: matched against active Customer Master families */}
@@ -313,6 +242,8 @@ export default function DashboardPage() {
         fileMode={fileMode}
         key={monthFilter}
         summary={families}
+        coverage={coverage}
+        dealersWithoutList={dealersWithoutList}
         isAllMonths={monthFilter === "ALL"}
         monthCount={monthlyFamilies.length}
       />

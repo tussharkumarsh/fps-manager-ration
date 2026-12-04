@@ -33,6 +33,21 @@ export function formatMonth(ym: string): string {
   return `${getMonthName(parseInt(month, 10))} ${year}`;
 }
 
+/**
+ * What a month filter and date range cover, for headings and printed
+ * reports: "November 2026", "All Months", "November 2026 · 01 Nov 2026 – 10 Nov 2026".
+ */
+export function periodLabel(monthFilter: string, allLabel: string, from = "", to = ""): string {
+  const month = monthFilter === "ALL" ? allLabel : formatMonth(monthFilter);
+  if (!from && !to) return month;
+  return `${month} · ${from ? formatDate(from) : "…"} – ${to ? formatDate(to) : "…"}`;
+}
+
+/** Distinct ration cards among some transactions. */
+export function countFamilies(transactions: Transaction[]): number {
+  return new Set(transactions.map((t) => t.srcNo)).size;
+}
+
 /** Items grouped by key, keys in first-seen order. */
 export function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
@@ -69,7 +84,7 @@ export function calculateMonthlyStats(transactions: Transaction[]): MonthlyStats
 
 export function calculateDailySummary(transactions: Transaction[]): DailySummary[] {
   const byDate: Record<string, DailySummary> = {};
-  const cardsByDate: Record<string, Set<string>> = {};
+  const cardsByDate: Record<string, { all: Set<string>; phh: Set<string>; aay: Set<string> }> = {};
 
   transactions.forEach((t) => {
     const d = t.date.split(" ")[0];
@@ -91,18 +106,24 @@ export function calculateDailySummary(transactions: Transaction[]): DailySummary
         totalRice: 0,
         totalSugar: 0,
         totalJowar: 0,
+        totalAmount: 0,
         totalTransactions: 0,
         totalFamilies: 0,
       };
-      cardsByDate[d] = new Set();
+      cardsByDate[d] = { all: new Set(), phh: new Set(), aay: new Set() };
     }
-    cardsByDate[d].add(t.srcNo);
-    byDate[d].totalFamilies = cardsByDate[d].size;
+    const cards = cardsByDate[d];
+    cards.all.add(t.srcNo);
+    cards[t.scheme === "PHH" ? "phh" : "aay"].add(t.srcNo);
+    byDate[d].totalFamilies = cards.all.size;
+    byDate[d].phhFamilies = cards.phh.size;
+    byDate[d].aayFamilies = cards.aay.size;
 
     byDate[d].totalWheat += t.wheat;
     byDate[d].totalRice += t.rice;
     byDate[d].totalSugar += t.sugar;
     byDate[d].totalJowar += t.jowar;
+    byDate[d].totalAmount += t.amount;
     byDate[d].totalTransactions += 1;
 
     if (t.scheme === "PHH") {
@@ -110,14 +131,12 @@ export function calculateDailySummary(transactions: Transaction[]): DailySummary
       byDate[d].phhRice += t.rice;
       byDate[d].phhSugar += t.sugar;
       byDate[d].phhJowar += t.jowar;
-      if (t.wheat > 0) byDate[d].phhFamilies += 1;
     } else {
       byDate[d].aayWheat += t.wheat;
       byDate[d].aayRice += t.rice;
       byDate[d].aaySugar += t.sugar;
       byDate[d].aaySaree += t.saree;
       byDate[d].aayJowar += t.jowar;
-      if (t.wheat > 0) byDate[d].aayFamilies += 1;
     }
   });
 
@@ -134,10 +153,8 @@ export function calculateChartData(transactions: Transaction[]): ChartDataPoint[
     byDate[d].rice += t.rice;
     byDate[d].sugar += t.sugar;
     byDate[d].jowar += t.jowar;
-    if (t.wheat > 0) {
-      if (t.scheme === "PHH") byDate[d].phh++;
-      else byDate[d].aay++;
-    }
+    if (t.scheme === "PHH") byDate[d].phh++;
+    else byDate[d].aay++;
   });
 
   return Object.values(byDate)
