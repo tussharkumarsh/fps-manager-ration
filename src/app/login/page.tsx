@@ -7,6 +7,7 @@ import { useLoadingStore } from "@/store/useLoadingStore";
 import { useStore } from "@/store/useStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { LANGUAGES } from "@/lib/i18n/translations";
+import AppLogo from "@/components/layout/AppLogo";
 
 function LoginForm() {
   const router = useRouter();
@@ -74,7 +75,7 @@ function LoginForm() {
       {/* Brand panel (large screens) */}
       <div className="hidden lg:flex lg:w-[44%] flex-col justify-between bg-blue-600 p-12 text-white">
         <div className="flex items-center gap-3">
-          <Logo className="bg-white/15 text-white" />
+          <AppLogo className="bg-white/15 text-white" />
           <span className="text-lg font-semibold">{t("login.title")}</span>
         </div>
         <div className="max-w-md">
@@ -98,7 +99,7 @@ function LoginForm() {
         <div className="flex flex-1 items-center justify-center py-8">
           <div className="w-full max-w-sm">
             <div className="mb-8 lg:hidden flex flex-col items-center gap-3 text-center">
-              <Logo className="bg-blue-600 text-white" />
+              <AppLogo className="bg-blue-600 text-white" />
               <span className="text-lg font-semibold text-apple-label">{t("login.title")}</span>
             </div>
 
@@ -164,20 +165,6 @@ function LoginForm() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The app's mark: a shop, in a rounded square. */
-function Logo({ className }: { className: string }) {
-  return (
-    <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${className}`}>
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M3 9l1.5-5h15L21 9" />
-        <path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0" />
-        <path d="M5 12v8h14v-8" />
-        <path d="M10 20v-5h4v5" />
-      </svg>
-    </span>
   );
 }
 
