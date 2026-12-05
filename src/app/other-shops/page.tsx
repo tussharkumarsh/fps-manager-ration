@@ -18,6 +18,12 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 
 const officeCodeOf = (fps: string) => fps.slice(0, 7);
 
+/** The portal could not be reached (network/TLS failure, timeout or a 5xx). */
+const PORTAL_DOWN = /failed to reach epos|fetch failed|timeout|timed out|status 5\d\d/i;
+
+/** One office's result of "Fetch from portal"; `detail` is the technical error, shown on hover. */
+type SyncLine = { code: string; ok: boolean; text: string; down?: boolean; detail?: string };
+
 export default function OtherShopsPage() {
   const { t } = useTranslation();
   const { data: session } = useSession();
@@ -31,7 +37,7 @@ export default function OtherShopsPage() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [syncLines, setSyncLines] = useState<{ code: string; ok: boolean; text: string }[]>([]);
+  const [syncLines, setSyncLines] = useState<SyncLine[]>([]);
   const [filter, setFilter] = useState<"all" | "missing" | "noPortal">("all");
   const aggregateMode = session?.role === "admin" && !viewingDealer;
   const ownFps = viewingDealer?.fpsId ?? settings.fpsId;
@@ -162,13 +168,25 @@ export default function OtherShopsPage() {
     if (syncing) return;
     setSyncing(true);
     setSyncLines([]);
+    const lines: SyncLine[] = [];
     for (const code of officeCodes) {
       try {
         const count = await syncOffice(code);
-        setSyncLines((prev) => [...prev, { code, ok: true, text: t("otherShops.officeFetched", { code, count }) }]);
+        lines.push({ code, ok: true, text: t("otherShops.officeFetched", { code, count }) });
       } catch (err) {
-        setSyncLines((prev) => [...prev, { code, ok: false, text: `${code}: ${err instanceof Error ? err.message : "Failed"}` }]);
+        const detail = err instanceof Error ? err.message : String(err);
+        const down = PORTAL_DOWN.test(detail);
+        const changed = /non-JSON/i.test(detail);
+        lines.push({
+          code, ok: false, down, detail,
+          text: t(down ? "otherShops.portalDown" : changed ? "otherShops.portalChanged" : "otherShops.fetchFailed", { code }),
+        });
       }
+      setSyncLines([...lines]);
+    }
+    // Every office failed because the portal is unreachable: say it once.
+    if (lines.length > 1 && lines.every((l) => l.down)) {
+      setSyncLines([{ code: "all", ok: false, down: true, detail: lines[0].detail, text: t("otherShops.portalDownAll") }]);
     }
     await reloadDirectory();
     setSyncing(false);
@@ -257,7 +275,10 @@ export default function OtherShopsPage() {
         {(syncLines.length > 0 || uploadLine) && (
           <div className="w-full space-y-1 border-t border-gray-100 pt-3 text-xs">
             {syncLines.map((l) => (
-              <div key={l.code} className={l.ok ? "text-emerald-700" : "text-red-700"}>{l.ok ? "✓" : "✕"} {l.text}</div>
+              <div key={l.code} title={l.detail}
+                className={l.ok ? "text-emerald-700" : l.down ? "text-amber-700" : "text-red-700"}>
+                {l.ok ? "✓" : l.down ? "⚠" : "✕"} {l.text}
+              </div>
             ))}
             {uploadLine && (
               <div className={uploadLine.ok ? "text-emerald-700" : "text-red-700"}>{uploadLine.ok ? "✓" : "✕"} {uploadLine.text}</div>

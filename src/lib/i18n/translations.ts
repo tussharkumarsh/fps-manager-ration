@@ -467,6 +467,10 @@ const en = {
     showDetails: "Show full details",
     hideDetails: "Hide details",
     shopInfo: "Shop info",
+    portalDown: "Office {code}: the government portal is not responding right now — please try again in a while.",
+    portalDownAll: "The government ePOS portal is not responding right now — please try again in a while. Your saved shop data is safe.",
+    portalChanged: "Office {code}: the portal sent an unexpected reply — please tell support.",
+    fetchFailed: "Office {code}: could not fetch the shop list — please try again.",
   },
   dealers: {
     title: "Dealers",
@@ -953,6 +957,10 @@ const hi: typeof en = {
     showDetails: "पूरी जानकारी देखें",
     hideDetails: "जानकारी छुपाएँ",
     shopInfo: "दुकान की जानकारी",
+    portalDown: "ऑफ़िस {code}: सरकारी पोर्टल अभी जवाब नहीं दे रहा — थोड़ी देर बाद फिर कोशिश करें।",
+    portalDownAll: "सरकारी ePOS पोर्टल अभी जवाब नहीं दे रहा — थोड़ी देर बाद फिर कोशिश करें। आपका पुराना डेटा सुरक्षित है।",
+    portalChanged: "ऑफ़िस {code}: पोर्टल से सही जानकारी नहीं मिली — कृपया सपोर्ट को बताएं।",
+    fetchFailed: "ऑफ़िस {code}: जानकारी नहीं ला सके — फिर कोशिश करें।",
   },
   dealers: {
     title: "डीलर",
@@ -1439,6 +1447,10 @@ const mr: typeof en = {
     showDetails: "पूर्ण माहिती पहा",
     hideDetails: "माहिती लपवा",
     shopInfo: "दुकानाची माहिती",
+    portalDown: "कार्यालय {code}: सरकारी पोर्टल सध्या प्रतिसाद देत नाही — थोड्या वेळाने पुन्हा प्रयत्न करा.",
+    portalDownAll: "सरकारी ePOS पोर्टल सध्या प्रतिसाद देत नाही — थोड्या वेळाने पुन्हा प्रयत्न करा. तुमची जुनी माहिती सुरक्षित आहे.",
+    portalChanged: "कार्यालय {code}: पोर्टलकडून अपेक्षित माहिती मिळाली नाही — कृपया सपोर्टला कळवा.",
+    fetchFailed: "कार्यालय {code}: माहिती आणता आली नाही — पुन्हा प्रयत्न करा.",
   },
   dealers: {
     title: "डीलर",
