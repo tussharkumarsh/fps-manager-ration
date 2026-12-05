@@ -1,253 +1,202 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { getMonthName } from "@/lib/utils";
+import { cn, getMonthName } from "@/lib/utils";
 import { myCustomers } from "@/lib/familySummary";
 import { apiFetch } from "@/lib/apiFetch";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+
+type Scope = "transactions" | "customers" | "inventory" | "all";
 
 export default function SettingsPage() {
   const { data: session, status } = useSession();
   const { t } = useTranslation();
   const { settings, updateSettings, transactions, customers, syncLogs } = useStore();
-  const [dangerMessage, setDangerMessage] = useState("");
-  const [dangerBusy, setDangerBusy] = useState<"transactions" | "customers" | "inventory" | "all" | null>(null);
+  const [dangerMessage, setDangerMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [dangerBusy, setDangerBusy] = useState<Scope | null>(null);
 
   if (status === "loading") return null;
   if (session?.role !== "admin") {
     return (
       <div className="p-6">
-        <div className="card p-6 max-w-md text-sm text-gray-600">
-          {t("settings.adminOnly")}
-        </div>
+        <div className="card p-6 max-w-md text-sm text-gray-600">{t("settings.adminOnly")}</div>
       </div>
     );
   }
 
-  const clearTransactionsOnServer = async () => {
-    if (!confirm("Clear ALL your transaction data from the server? This cannot be undone.")) return;
-    setDangerBusy("transactions");
-    setDangerMessage("");
+  /** Runs one server-side delete after a confirm; `after` updates what this browser holds. */
+  const runDelete = async (scope: Scope, confirmText: string, url: string, done: string, after: () => void) => {
+    if (!confirm(confirmText)) return;
+    setDangerBusy(scope);
+    setDangerMessage(null);
     try {
-      const res = await apiFetch("/api/transactions/all", { method: "DELETE" });
+      const res = await apiFetch(url, { method: "DELETE" });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Failed to clear transactions");
-      useStore.getState().clearTransactions();
-      setDangerMessage("All transactions deleted from the server.");
+      if (!data.success) throw new Error(data.error || "Failed");
+      after();
+      if (scope !== "all") setDangerMessage({ ok: true, text: done });
+      // A factory reset reloads the page; its button stays busy until then.
+      if (scope !== "all") setDangerBusy(null);
     } catch (err) {
-      setDangerMessage(`Error: ${err instanceof Error ? err.message : "Failed to clear transactions"}`);
-    } finally {
+      setDangerMessage({ ok: false, text: err instanceof Error ? err.message : "Failed" });
       setDangerBusy(null);
     }
   };
 
-  const clearCustomersOnServer = async () => {
-    if (!confirm("Clear ALL your customer data from the server? This cannot be undone.")) return;
-    setDangerBusy("customers");
-    setDangerMessage("");
-    try {
-      const res = await apiFetch("/api/customers?all=true", { method: "DELETE" });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Failed to clear customers");
-      useStore.getState().setCustomers([]);
-      setDangerMessage("All customers deleted from the server.");
-    } catch (err) {
-      setDangerMessage(`Error: ${err instanceof Error ? err.message : "Failed to clear customers"}`);
-    } finally {
-      setDangerBusy(null);
-    }
-  };
-
-  const clearInventoryOnServer = async () => {
-    if (!confirm("Clear ALL your inventory data (items, opening balances, history) from the server? This cannot be undone.")) return;
-    setDangerBusy("inventory");
-    setDangerMessage("");
-    try {
-      const res = await apiFetch("/api/inventory", { method: "DELETE" });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Failed to clear inventory");
-      useStore.getState().setInventoryItems([]);
-      useStore.getState().setInventoryLedger([]);
-      setDangerMessage("All inventory data deleted from the server.");
-    } catch (err) {
-      setDangerMessage(`Error: ${err instanceof Error ? err.message : "Failed to clear inventory"}`);
-    } finally {
-      setDangerBusy(null);
-    }
-  };
-
-  const factoryResetOnServer = async () => {
-    if (!confirm("Factory Reset — permanently delete ALL your transaction data, customer data, AND inventory data from the server? This cannot be undone.")) return;
-    setDangerBusy("all");
-    setDangerMessage("");
-    try {
-      const res = await apiFetch("/api/reset-all", { method: "DELETE" });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Failed to reset");
-      localStorage.removeItem("fps-manager-storage");
-      window.location.reload();
-    } catch (err) {
-      setDangerMessage(`Error: ${err instanceof Error ? err.message : "Failed to reset"}`);
-      setDangerBusy(null);
-    }
-  };
+  const actions: { scope: Scope; label: string; desc: string; run: () => void }[] = [
+    {
+      scope: "transactions", label: t("sync.clearAllTransactions"), desc: t("settings.clearTransactionsDesc"),
+      run: () => runDelete("transactions", t("settings.confirmClearTxns"), "/api/transactions/all", t("settings.clearedTxns"),
+        () => useStore.getState().clearTransactions()),
+    },
+    {
+      scope: "customers", label: t("dealers.clearAllCustomers"), desc: t("settings.clearCustomersDesc"),
+      run: () => runDelete("customers", t("settings.confirmClearCustomers"), "/api/customers?all=true", t("settings.clearedCustomers"),
+        () => useStore.getState().setCustomers([])),
+    },
+    {
+      scope: "inventory", label: t("dealers.clearInventory"), desc: t("settings.clearInventoryDesc"),
+      run: () => runDelete("inventory", t("settings.confirmClearInventory"), "/api/inventory", t("settings.clearedInventory"),
+        () => { useStore.getState().setInventoryItems([]); useStore.getState().setInventoryLedger([]); }),
+    },
+    {
+      scope: "all", label: t("settings.factoryReset"), desc: t("settings.factoryResetDesc"),
+      run: () => runDelete("all", t("settings.confirmReset"), "/api/reset-all", "",
+        () => { localStorage.removeItem("fps-manager-storage"); window.location.reload(); }),
+    },
+  ];
 
   return (
-    <div className="p-6 space-y-6 max-w-2xl">
+    <div className="p-6 space-y-5 max-w-3xl">
       <div>
-        <h1 className="text-xl font-bold">⚙️ {t("settings.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("settings.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("settings.subtitle")}</p>
       </div>
 
-      {/* FPS Config */}
-      <div className="card p-6">
-        <h3 className="text-base font-semibold mb-4">{t("settings.fpsConfiguration")}</h3>
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">{t("settings.fpsName")}</label>
-            <input value={settings.fpsName || ""}
-              onChange={(e) => updateSettings({ fpsName: e.target.value })}
+      {/* Shop details */}
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-4 border-b border-gray-100">
+          <h3 className="text-sm font-semibold text-gray-900">{t("settings.fpsConfiguration")}</h3>
+          <span className="text-xs text-gray-400">{t("settings.autoSaved")}</span>
+        </div>
+        <div className="p-5 space-y-4">
+          <Field label={t("settings.fpsName")}>
+            <input value={settings.fpsName || ""} onChange={(e) => updateSettings({ fpsName: e.target.value })}
               placeholder="My Fair Price Shop" className="input-field" />
-          </div>
+          </Field>
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-semibold text-gray-500 block mb-1">
-                {t("sync.districtCodeLabel")} <span className="font-normal text-gray-400">{t("sync.fromLogin")}</span>
-              </label>
-              <input value={settings.distCode} readOnly disabled
-                className="input-field bg-gray-100 text-gray-500 cursor-not-allowed" />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-500 block mb-1">
-                {t("sync.fpsIdLabel")} <span className="font-normal text-gray-400">{t("sync.fromLogin")}</span>
-              </label>
-              <input value={settings.fpsId} readOnly disabled
-                className="input-field bg-gray-100 text-gray-500 cursor-not-allowed" />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-500 block mb-1">{t("settings.defaultMonth")}</label>
-              <select value={settings.month}
-                onChange={(e) => updateSettings({ month: e.target.value })}
-                className="input-field">
+            <Field label={t("settings.defaultMonth")}>
+              <select value={settings.month} onChange={(e) => updateSettings({ month: e.target.value })} className="input-field">
                 {Array.from({ length: 12 }, (_, i) => (
                   <option key={i + 1} value={i + 1}>{getMonthName(i + 1)}</option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-500 block mb-1">{t("settings.defaultYear")}</label>
-              <input value={settings.year}
-                onChange={(e) => updateSettings({ year: e.target.value })}
-                className="input-field" />
-            </div>
+            </Field>
+            <Field label={t("settings.defaultYear")}>
+              <input value={settings.year} inputMode="numeric" onChange={(e) => updateSettings({ year: e.target.value })} className="input-field" />
+            </Field>
           </div>
         </div>
-      </div>
-
-      {/* Data Stats */}
-      <div className="card p-6">
-        <h3 className="text-base font-semibold mb-4">{t("settings.dataOverview")}</h3>
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <div className="bg-gray-50 rounded-lg p-4">
-            <div className="text-2xl font-bold font-mono text-blue-600">{transactions.length}</div>
-            <div className="text-xs text-gray-500 mt-1">{t("nav.transactions")}</div>
-          </div>
-          <div className="bg-gray-50 rounded-lg p-4">
-            <div className="text-2xl font-bold font-mono text-emerald-600">{myCustomers(customers, transactions, settings.fpsId).length}</div>
-            <div className="text-xs text-gray-500 mt-1">{t("nav.customers")}</div>
-          </div>
-          <div className="bg-gray-50 rounded-lg p-4">
-            <div className="text-2xl font-bold font-mono text-violet-600">{syncLogs.length}</div>
-            <div className="text-xs text-gray-500 mt-1">{t("settings.syncLogs")}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tech Stack */}
-      <div className="card p-6">
-        <h3 className="text-base font-semibold mb-4">{t("settings.techStack")}</h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        <dl className="divide-y divide-gray-100 border-t border-gray-100 text-sm">
           {[
-            "Next.js 15 + TypeScript",
-            "Express + Node.js (Backend API)",
-            "Supabase (PostgreSQL Database)",
-            "NextAuth.js (Authentication)",
-            "Tailwind CSS",
-            "Recharts (Charts)",
-            "Zustand (State)",
-            "SheetJS (Excel Import)",
-            "jsPDF (PDF Export)",
-            "Cheerio (Gov Portal Parser)",
-            "i18n — English / हिंदी / मराठी",
-            "Vercel (Deploy)",
-          ].map((tech) => (
-            <div key={tech} className="px-3 py-2 bg-gray-50 rounded-lg text-xs font-medium text-gray-700">
-              {tech}
+            { label: t("sync.fpsIdLabel"), value: settings.fpsId },
+            { label: t("sync.districtCodeLabel"), value: settings.distCode },
+          ].map((r) => (
+            <div key={r.label} className="flex items-center justify-between gap-4 px-5 py-3">
+              <dt className="text-gray-500">{r.label} <span className="text-xs text-gray-400">{t("sync.fromLogin")}</span></dt>
+              <dd className="font-mono text-gray-900">{r.value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {/* Data overview */}
+      <div className="card">
+        <div className="px-5 pt-4 text-sm font-semibold text-gray-900">{t("settings.dataOverview")}</div>
+        <div className="grid grid-cols-3 divide-x divide-gray-100">
+          {[
+            { label: t("nav.transactions"), value: transactions.length },
+            { label: t("nav.customers"), value: myCustomers(customers, transactions, settings.fpsId).length },
+            { label: t("settings.syncLogs"), value: syncLogs.length },
+          ].map((x) => (
+            <div key={x.label} className="p-5">
+              <div className="text-xs text-gray-500">{x.label}</div>
+              <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{x.value.toLocaleString("en-IN")}</div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Danger Zone */}
-      <div className="card p-6 border-red-200">
-        <h3 className="text-base font-semibold mb-3 text-red-600">{t("settings.dangerZone")}</h3>
-        <p className="text-xs text-gray-500 mb-3">
-          {t("settings.dangerZoneDesc", { fpsId: settings.fpsId })}
-        </p>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-medium">{t("sync.clearAllTransactions")}</div>
-              <div className="text-xs text-gray-500">{t("settings.clearTransactionsDesc")}</div>
-            </div>
-            <button onClick={clearTransactionsOnServer} disabled={dangerBusy !== null}
-              className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 disabled:opacity-50">
-              {dangerBusy === "transactions" ? t("settings.clearing") : t("settings.clear")}
-            </button>
+      {/* About: developer detail, folded away */}
+      <details className="card group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+          <div>
+            <div className="text-sm font-semibold text-gray-900">{t("settings.techStack")}</div>
+            <div className="text-xs text-gray-500 mt-0.5">{t("settings.techStackSub")}</div>
           </div>
-          <div className="flex items-center justify-between border-t border-gray-100 pt-3">
-            <div>
-              <div className="text-sm font-medium">{t("dealers.clearAllCustomers")}</div>
-              <div className="text-xs text-gray-500">{t("settings.clearCustomersDesc")}</div>
-            </div>
-            <button onClick={clearCustomersOnServer} disabled={dangerBusy !== null}
-              className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 disabled:opacity-50">
-              {dangerBusy === "customers" ? t("settings.clearing") : t("settings.clear")}
-            </button>
-          </div>
-          <div className="flex items-center justify-between border-t border-gray-100 pt-3">
-            <div>
-              <div className="text-sm font-medium">{t("dealers.clearInventory")}</div>
-              <div className="text-xs text-gray-500">Remove all inventory items, opening balances and history from the server</div>
-            </div>
-            <button onClick={clearInventoryOnServer} disabled={dangerBusy !== null}
-              className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 disabled:opacity-50">
-              {dangerBusy === "inventory" ? t("settings.clearing") : t("settings.clear")}
-            </button>
-          </div>
-          <div className="flex items-center justify-between border-t border-gray-100 pt-3">
-            <div>
-              <div className="text-sm font-medium">{t("settings.factoryReset")}</div>
-              <div className="text-xs text-gray-500">
-                {t("settings.factoryResetDesc")}
-              </div>
-            </div>
-            <button onClick={factoryResetOnServer} disabled={dangerBusy !== null}
-              className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 disabled:opacity-50">
-              {dangerBusy === "all" ? t("settings.resetting") : t("settings.factoryReset")}
-            </button>
-          </div>
-          {dangerMessage && (
-            <div className={`text-xs px-3 py-2 rounded-lg ${
-              dangerMessage.startsWith("Error") ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
-            }`}>
-              {dangerMessage}
-            </div>
-          )}
+          <span className="text-xs text-gray-400 transition-transform group-open:rotate-180">▾</span>
+        </summary>
+        <div className="flex flex-wrap gap-2 px-5 pb-5">
+          {[
+            "Next.js 16 + TypeScript",
+            "Express + Node.js (Backend API)",
+            "Supabase (PostgreSQL)",
+            "NextAuth.js",
+            "Tailwind CSS",
+            "Recharts",
+            "Zustand",
+            "SheetJS (Excel import)",
+            "jsPDF (PDF export)",
+            "English / हिंदी / मराठी",
+            "Vercel",
+          ].map((tech) => (
+            <span key={tech} className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700">{tech}</span>
+          ))}
         </div>
+      </details>
+
+      {/* Danger zone */}
+      <div className="card overflow-hidden border border-red-100">
+        <div className="px-5 py-4 border-b border-red-100 bg-red-50/50">
+          <h3 className="text-sm font-semibold text-red-800">{t("settings.dangerZone")}</h3>
+          <p className="text-xs text-red-700/80 mt-0.5">{t("settings.dangerZoneDesc", { fpsId: settings.fpsId })}</p>
+        </div>
+        <div className="divide-y divide-gray-100">
+          {actions.map((a) => (
+            <div key={a.scope} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+              <div className="min-w-0 max-w-lg">
+                <div className="text-sm font-medium text-gray-900">{a.label}</div>
+                <div className="text-xs text-gray-500">{a.desc}</div>
+              </div>
+              <button onClick={a.run} disabled={dangerBusy !== null}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-xs font-medium transition disabled:opacity-50",
+                  a.scope === "all" ? "bg-red-600 text-white hover:bg-red-700" : "border border-red-200 text-red-700 hover:bg-red-50"
+                )}>
+                {dangerBusy === a.scope
+                  ? a.scope === "all" ? t("settings.resetting") : t("settings.clearing")
+                  : a.scope === "all" ? t("settings.factoryReset") : t("settings.clear")}
+              </button>
+            </div>
+          ))}
+        </div>
+        {dangerMessage && (
+          <div className={cn("mx-5 mb-4 px-3 py-2 rounded-lg text-sm", dangerMessage.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}>
+            {dangerMessage.ok ? "✓" : "✕"} {dangerMessage.text}
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <label className="text-xs font-medium text-gray-600 block mb-1">{label}</label>
+      {children}
     </div>
   );
 }
