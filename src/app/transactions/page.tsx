@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, DateRangeFilter, EmptyState, MonthFilter } from "@/components/ui";
-import { periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
+import { cn, periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { exportRowsToPdf } from "@/lib/pdfExport";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -13,7 +13,8 @@ import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useOtherShops } from "@/store/useOtherShops";
 import { shopLabel } from "@/lib/otherShops";
 
-type TransactionRow = Transaction & { customerName?: string; dealerName?: string };
+/** `customer` is name + SRC No, so the table search finds a row by either. */
+type TransactionRow = Transaction & { customerName?: string; dealerName?: string; customer?: string };
 
 export default function TransactionsPage() {
   const { data: session } = useSession();
@@ -39,6 +40,7 @@ export default function TransactionsPage() {
       transactions.map((t) => ({
         ...t,
         customerName: customerMap[t.srcNo] || t.customerName || "",
+        customer: `${customerMap[t.srcNo] || t.customerName || ""} ${t.srcNo}`,
       })),
     [transactions, customerMap]
   );
@@ -104,10 +106,24 @@ export default function TransactionsPage() {
     );
   };
 
+  const families = useMemo(() => new Set(filtered.map((tx) => tx.srcNo)).size, [filtered]);
+  const hasFilters = schemeFilter !== "ALL" || authFilter !== "ALL" || monthFilter !== "ALL" || Boolean(fromDate || toDate);
+  const clearFilters = () => { setSchemeFilter("ALL"); setAuthFilter("ALL"); setMonthFilter("ALL"); setFromDate(""); setToDate(""); };
+
+  // Only the items actually given out in the period get a tile and a place in the "Items" column.
+  const items = [
+    { key: "wheat", label: t("transactions.wheat"), unit: "Kg" },
+    { key: "rice", label: t("transactions.rice"), unit: "Kg" },
+    { key: "sugar", label: t("transactions.sugar"), unit: "Kg" },
+    { key: "jowar", label: t("transactions.jowar"), unit: "Kg" },
+    { key: "saree", label: t("transactions.saree"), unit: "Pkts" },
+  ] as const;
+  const givenItems = items.filter((it) => totals[it.key] > 0);
+
   if (transactions.length === 0) {
     return (
-      <div className="p-6">
-        <h1 className="text-xl font-bold mb-2">📋 {t("transactions.title")}</h1>
+      <div className="p-6 space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("transactions.title")}</h1>
         <EmptyState
           icon="📋"
           title={t("transactions.noDataTitle")}
@@ -118,98 +134,113 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="p-6 space-y-5">
+      {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold">📋 {t("transactions.title")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("transactions.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">
             {periodLabel(monthFilter, t("transactions.allMonths"), fromDate, toDate)} ·{" "}
-            {formatNumber(filtered.length)} of {formatNumber(transactions.length)} records
+            {t("transactions.recordsOf", { shown: formatNumber(filtered.length), total: formatNumber(transactions.length) })}
           </p>
         </div>
+        <button onClick={handleExportPdf} disabled={filtered.length === 0} className="btn-secondary">
+          {t("common.exportPdf")}
+        </button>
+      </div>
 
-        <div className="flex gap-3 items-center flex-wrap">
-          {/* Scheme filter */}
+      {/* Filters */}
+      <div className="card p-4 flex flex-wrap items-end gap-4">
+        <Field label={t("transactions.month")}>
+          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("transactions.allMonths")} />
+        </Field>
+        <Field label={t("transactions.scheme")}>
           <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
             {(["ALL", "PHH", "AAY"] as const).map((s) => (
               <button key={s} onClick={() => setSchemeFilter(s)}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
-                  schemeFilter === s
-                    ? "bg-white text-apple-label shadow-sm"
-                    : "text-apple-secondary hover:text-apple-label"
-                }`}>
+                className={cn(
+                  "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                  schemeFilter === s ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
+                )}>
                 {s === "ALL" ? t("common.all") : s}
               </button>
             ))}
           </div>
-
-          {/* Auth filter */}
-          <select value={authFilter} onChange={(e) => setAuthFilter(e.target.value)}
-            className="input-field w-36 text-xs">
+        </Field>
+        <Field label={t("transactions.authType")}>
+          <select value={authFilter} onChange={(e) => setAuthFilter(e.target.value)} className="input-field w-36 text-xs">
             <option value="ALL">{t("transactions.allAuthTypes")}</option>
             <option value="Authenticated">Authenticated</option>
             <option value="OTP">OTP</option>
             <option value="IRIS">IRIS</option>
           </select>
-
-          {/* Month filter */}
-          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("transactions.allMonths")} />
-
-          {/* Date range filter */}
+        </Field>
+        <Field label={t("transactions.dateRange")}>
           <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
-
-          {(schemeFilter !== "ALL" || authFilter !== "ALL" || monthFilter !== "ALL" || fromDate || toDate) && (
-            <button
-              onClick={() => { setSchemeFilter("ALL"); setAuthFilter("ALL"); setMonthFilter("ALL"); setFromDate(""); setToDate(""); }}
-              className="text-xs text-gray-400 hover:text-gray-600 underline"
-            >
-              {t("common.clearFilters")}
-            </button>
-          )}
-
-          <button onClick={handleExportPdf} disabled={filtered.length === 0} className="btn-secondary text-xs disabled:opacity-50">
-            🖨️ {t("common.exportPdf")}
+        </Field>
+        {hasFilters && (
+          <button onClick={clearFilters} className="mb-2 text-xs font-medium text-blue-600 hover:underline">
+            {t("common.clearFilters")}
           </button>
-        </div>
+        )}
       </div>
 
-      {/* Totals bar */}
-      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600 bg-gray-100 rounded-lg px-4 py-2.5">
-        <span>{t("transactions.wheat")}: <strong className="font-mono text-gray-900">{formatNumber(totals.wheat)} Kg</strong></span>
-        <span>{t("transactions.rice")}: <strong className="font-mono text-gray-900">{formatNumber(totals.rice)} Kg</strong></span>
-        <span>{t("transactions.sugar")}: <strong className="font-mono text-gray-900">{formatNumber(totals.sugar)} Kg</strong></span>
-        <span>{t("transactions.saree")}: <strong className="font-mono text-gray-900">{totals.saree > 0 ? `${formatNumber(totals.saree)} Pkts` : "N/A"}</strong></span>
-        <span>{t("transactions.jowar")}: <strong className="font-mono text-gray-900">{totals.jowar > 0 ? `${formatNumber(totals.jowar)} Kg` : "N/A"}</strong></span>
-        <span>{t("transactions.amount")}: <strong className="font-mono text-gray-900">₹{formatNumber(totals.amount)}</strong></span>
+      {/* Summary */}
+      <div className="card grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr divide-x divide-y lg:divide-y-0 divide-gray-100">
+        <Tile label={t("transactions.title")} value={formatNumber(filtered.length)} />
+        <Tile label={t("transactions.families")} value={formatNumber(families)} />
+        {givenItems.map((it) => (
+          <Tile key={it.key} label={it.label} value={formatNumber(totals[it.key])} unit={it.unit} />
+        ))}
+        <Tile label={t("transactions.amount")} value={`₹${formatNumber(totals.amount)}`} />
       </div>
 
+      {/* Table */}
       <DataTable<TransactionRow>
         columns={[
           ...(showDealerColumn
             ? [{ key: "dealerName" as const, label: t("transactions.dealer"),
                 render: (v: unknown) => <span className="text-gray-700">{String(v || "—")}</span> }]
             : []),
-          { key: "slNo", label: t("transactions.slNo"), align: "center", width: "50px" },
-          { key: "srcNo", label: t("transactions.srcNo"), mono: true },
-          { key: "customerName", label: t("transactions.customerName"),
-            render: (v) => <span className="text-gray-800">{String(v) || "—"}</span> },
-          { key: "scheme", label: t("transactions.scheme"), render: (v) => <Badge text={String(v)} /> },
-          { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
-          { key: "date", label: t("transactions.date"), mono: true,
-            render: (v) => <span>{formatDate(dateOnly(String(v)))}</span> },
-          { key: "wheat", label: `${t("transactions.wheat")} (Kg)`, align: "right", mono: true },
-          { key: "rice", label: `${t("transactions.rice")} (Kg)`, align: "right", mono: true },
-          { key: "sugar", label: `${t("transactions.sugar")} (Kg)`, align: "right", mono: true },
-          { key: "saree", label: t("transactions.saree"), align: "right", mono: true,
+          { key: "slNo", label: t("transactions.slNo"), align: "center", width: "50px",
+            render: (v) => <span className="font-mono text-xs text-gray-400">{String(v)}</span> },
+          { key: "date", label: t("transactions.date"),
+            render: (v) => <span className="font-mono text-xs text-gray-700">{formatDate(dateOnly(String(v)))}</span> },
+          { key: "customer", label: t("transactions.customer"),
+            render: (_v, row) => (
+              <div>
+                <div className="text-gray-900">{row.customerName || <span className="text-gray-400">—</span>}</div>
+                <div className="font-mono text-[11px] text-gray-400">{row.srcNo}</div>
+              </div>
+            ) },
+          { key: "scheme", label: t("transactions.scheme"),
+            render: (_v, row) => (
+              <div className="flex items-center gap-1">
+                <Badge text={row.scheme} />
+                <Badge text={row.availType} />
+              </div>
+            ) },
+          { key: "wheat", label: t("transactions.items"),
+            render: (_v, row) => {
+              const got = givenItems.filter((it) => row[it.key] > 0);
+              if (got.length === 0) return <span className="text-gray-300">—</span>;
+              return (
+                <span className="text-xs text-gray-600">
+                  {got.map((it, k) => (
+                    <span key={it.key}>
+                      {k > 0 && <span className="text-gray-300"> · </span>}
+                      {it.label} <b className="font-mono text-gray-900">{formatNumber(row[it.key])}</b>
+                    </span>
+                  ))}
+                </span>
+              );
+            } },
+          { key: "amount", label: `${t("transactions.amount")} (₹)`, align: "right", mono: true,
             render: (v) => <span>{Number(v) > 0 ? formatNumber(Number(v)) : "—"}</span> },
-          { key: "jowar", label: `${t("transactions.jowar")} (Kg)`, align: "right", mono: true,
-            render: (v) => <span>{Number(v) > 0 ? formatNumber(Number(v)) : "—"}</span> },
-          { key: "amount", label: t("transactions.amount"), align: "right", mono: true,
-            render: (v) => <span>{Number(v) > 0 ? `₹${v}` : "—"}</span> },
-          { key: "portability", label: t("transactions.portability"),
+          { key: "portability", label: t("transactions.shop"),
             render: (v) =>
-              v === "Self" ? <Badge text="Self" /> : (
-                <ShopTag fps={String(v)} className="text-xs font-semibold text-blue-600" />
+              v === "Self" || !v ? <span className="text-xs text-gray-400">{t("reports.ownShop")}</span> : (
+                <ShopTag fps={String(v)} className="text-xs font-medium text-cyan-800" />
               ),
           },
         ]}
@@ -217,6 +248,26 @@ export default function TransactionsPage() {
         maxHeight={600}
         pageSize={30}
       />
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1 text-[11px] font-medium text-gray-500">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    <div className="p-4 min-w-0">
+      <div className="text-xs text-gray-500 truncate">{label}</div>
+      <div className="mt-1 text-xl font-semibold font-mono text-gray-900 truncate">
+        {value}{unit && <span className="ml-1 text-xs font-normal text-gray-400">{unit}</span>}
+      </div>
     </div>
   );
 }
