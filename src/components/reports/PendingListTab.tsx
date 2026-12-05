@@ -37,19 +37,23 @@ export function PendingListTab({
   }, [scopedTransactions, customers, transactions]);
 
   return (
-    <div className="card p-6">
+    <div className="card p-5 print:p-0">
       <div className="no-print flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <div className="bg-red-50 rounded-xl px-4 py-3">
-          <p className="text-sm font-semibold text-red-700">
+        <div className="flex items-center gap-3">
+          <span className={`rounded-full px-3 py-1 font-mono text-sm font-semibold ${pendingCustomers.length > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+            {pendingCustomers.length}
+          </span>
+          <p className="text-sm text-gray-700">
             {t("reports.pendingCount", { count: pendingCustomers.length, month: monthLabel })}
           </p>
         </div>
-        <button onClick={() => window.print()} className="btn-secondary text-xs">
-          🖨️ {t("reports.printReport")}
+        <button onClick={() => window.print()} className="btn-secondary">
+          {t("reports.printReport")}
         </button>
       </div>
 
-      <h3 className="text-base font-bold text-center text-brand-700 mb-5">
+      {/* Title for the printed page only; on screen the line above says it. */}
+      <h3 className="hidden print:block text-base font-bold text-center mb-5">
         {t("reports.pendingList")} — {monthLabel}
       </h3>
 
@@ -87,7 +91,7 @@ export function PendingListTab({
                     ) : (
                       <button
                         onClick={() => setDisableTarget(c)}
-                        className="text-amber-600 hover:text-amber-800 text-xs font-medium"
+                        className="text-gray-500 hover:text-amber-700 text-xs font-medium"
                       >
                         {t("customers.disable")}
                       </button>

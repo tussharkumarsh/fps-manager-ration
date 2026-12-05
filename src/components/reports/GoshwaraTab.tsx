@@ -142,8 +142,8 @@ export function GoshwaraTab({
     {goshwaraPrint === "both" && <style>{"@media print { @page { size: landscape; } }"}</style>}
     {manualEnabled && (
       <div className="no-print flex justify-end">
-        <button onClick={() => printGoshwara("both")} className="btn-secondary text-xs">
-          🖨️ {t("reports.printReport")} ({t("reports.systemGoshwara")} + {t("reports.manualGoshwara")})
+        <button onClick={() => printGoshwara("both")} className="btn-secondary">
+          {t("reports.printReport")} ({t("reports.systemGoshwara")} + {t("reports.manualGoshwara")})
         </button>
       </div>
     )}
@@ -169,8 +169,8 @@ export function GoshwaraTab({
         </tbody>
       </table>
       <div className="no-print mt-4 flex justify-end">
-        <button onClick={() => printGoshwara("system")} className="btn-secondary text-xs">
-          🖨️ {t("reports.printReport")}
+        <button onClick={() => printGoshwara("system")} className="btn-secondary">
+          {t("reports.printReport")}
         </button>
       </div>
     </div>
@@ -228,7 +228,7 @@ export function GoshwaraTab({
             {manualStatus === "saved" && <span className="text-xs text-green-600">✓ {t("reports.manualSaved")}</span>}
             {manualStatus === "error" && <span className="text-xs text-red-600">{t("reports.manualSaveFailed")}</span>}
             {!readOnly && manualEditing && savedManual && (
-              <button onClick={cancelManualEdit} disabled={manualStatus === "saving"} className="btn-secondary text-xs">
+              <button onClick={cancelManualEdit} disabled={manualStatus === "saving"} className="btn-secondary">
                 {t("common.cancel")}
               </button>
             )}
@@ -238,12 +238,12 @@ export function GoshwaraTab({
               </button>
             )}
             {!readOnly && !manualEditing && (
-              <button onClick={() => { setManualEditing(true); setManualStatus("idle"); }} className="btn-secondary text-xs">
+              <button onClick={() => { setManualEditing(true); setManualStatus("idle"); }} className="btn-secondary">
                 ✏️ {t("common.edit")}
               </button>
             )}
-            <button onClick={() => printGoshwara("manual")} className="btn-secondary text-xs">
-              🖨️ {t("reports.printReport")}
+            <button onClick={() => printGoshwara("manual")} className="btn-secondary">
+              {t("reports.printReport")}
             </button>
           </div>
         </>

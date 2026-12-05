@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, TabGroup, DateRangeFilter, EmptyState, ColumnPicker, MonthFilter, type Column } from "@/components/ui";
-import { calculateDailySummary, countFamilies, periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, activeCustomers, rationMonth } from "@/lib/utils";
+import { cn, calculateDailySummary, countFamilies, periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, activeCustomers, rationMonth } from "@/lib/utils";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { DailySummary, Transaction } from "@/types";
@@ -17,6 +17,13 @@ import { MonthlyDatesTab } from "@/components/reports/MonthlyDatesTab";
 const DAILY_COLUMNS_STORAGE_KEY = "reports.dailyColumns.v2";
 /** Saved before the Families column existed; read once and carried over with it switched on. */
 const DAILY_COLUMNS_STORAGE_KEY_V1 = "reports.dailyColumns";
+/** Daily Summary columns shown until the dealer picks their own: totals per item, not the PHH/AAY split. */
+const DEFAULT_DAILY_COLUMNS = [
+  "phhFamilies", "aayFamilies", "totalWheat", "totalRice", "totalSugar", "totalJowar", "totalAmount", "totalTransactions", "totalFamilies",
+];
+
+/** A scheme-wise row; `customer` is name + SRC No so the table search finds either. */
+type SchemeRow = Transaction & { customerName?: string; customer?: string };
 
 export default function ReportsPage() {
   const { data: session } = useSession();
@@ -45,6 +52,7 @@ export default function ReportsPage() {
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
   const [printScheme, setPrintScheme] = useState<"ALL" | "PHH" | "AAY">("ALL");
+  const [schemeView, setSchemeView] = useState<"PHH" | "AAY">("PHH");
   // Deep link from the dashboard: /reports?tab=multiTxn&month=YYYY-MM (or ALL).
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -97,7 +105,7 @@ export default function ReportsPage() {
   }, [allCustomers]);
 
   const enriched = useMemo(
-    () => scopedTransactions.map((t) => ({ ...t, customerName: customerMap[t.srcNo] || "" })),
+    () => scopedTransactions.map((t) => ({ ...t, customerName: customerMap[t.srcNo] || "", customer: `${customerMap[t.srcNo] || ""} ${t.srcNo}` })),
     [scopedTransactions, customerMap]
   );
 
@@ -140,108 +148,129 @@ export default function ReportsPage() {
     }, 0);
   };
 
+  const num = (v: unknown) => formatNumber(Number(v));
+  const bold = (v: unknown) => <strong>{formatNumber(Number(v))}</strong>;
   const dailyColumns: Column<DailySummary>[] = [
     { key: "date", label: t("transactions.date"), mono: true,
       render: (v) =>
         String(v) === "TOTAL"
           ? <span className="font-bold text-blue-700">{t("reports.total")}</span>
           : <span>{formatDate(String(v))}</span> },
-    { key: "phhFamilies", label: "PHH #", align: "right", mono: true },
-    { key: "phhWheat", label: "PHH Wheat", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "phhRice", label: "PHH Rice", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "phhSugar", label: "PHH Sugar", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "phhJowar", label: "PHH Jowar", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "aayFamilies", label: "AAY #", align: "right", mono: true },
-    { key: "aayWheat", label: "AAY Wheat", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "aayRice", label: "AAY Rice", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "aaySugar", label: "AAY Sugar", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "aaySaree", label: t("transactions.saree"), align: "right", mono: true },
-    { key: "aayJowar", label: "AAY Jowar", align: "right", mono: true, render: (v) => formatNumber(Number(v)) },
-    { key: "totalWheat", label: `${t("reports.total")} ${t("transactions.wheat")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
-    { key: "totalRice", label: `${t("reports.total")} ${t("transactions.rice")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
-    { key: "totalSugar", label: `${t("reports.total")} ${t("transactions.sugar")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
-    { key: "totalJowar", label: `${t("reports.total")} ${t("transactions.jowar")}`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
-    { key: "totalAmount", label: `${t("reports.total")} ${t("transactions.amount")} (₹)`, align: "right", mono: true, render: (v) => <strong>{formatNumber(Number(v))}</strong> },
-    { key: "totalTransactions", label: "Total Txns", align: "right", mono: true },
+    { key: "phhFamilies", label: `PHH ${t("reports.familiesShort")}`, align: "right", mono: true },
+    { key: "phhWheat", label: `PHH ${t("transactions.wheat")}`, align: "right", mono: true, render: num },
+    { key: "phhRice", label: `PHH ${t("transactions.rice")}`, align: "right", mono: true, render: num },
+    { key: "phhSugar", label: `PHH ${t("transactions.sugar")}`, align: "right", mono: true, render: num },
+    { key: "phhJowar", label: `PHH ${t("transactions.jowar")}`, align: "right", mono: true, render: num },
+    { key: "aayFamilies", label: `AAY ${t("reports.familiesShort")}`, align: "right", mono: true },
+    { key: "aayWheat", label: `AAY ${t("transactions.wheat")}`, align: "right", mono: true, render: num },
+    { key: "aayRice", label: `AAY ${t("transactions.rice")}`, align: "right", mono: true, render: num },
+    { key: "aaySugar", label: `AAY ${t("transactions.sugar")}`, align: "right", mono: true, render: num },
+    { key: "aaySaree", label: `AAY ${t("transactions.saree")}`, align: "right", mono: true },
+    { key: "aayJowar", label: `AAY ${t("transactions.jowar")}`, align: "right", mono: true, render: num },
+    { key: "totalWheat", label: `${t("reports.total")} ${t("transactions.wheat")}`, align: "right", mono: true, render: bold },
+    { key: "totalRice", label: `${t("reports.total")} ${t("transactions.rice")}`, align: "right", mono: true, render: bold },
+    { key: "totalSugar", label: `${t("reports.total")} ${t("transactions.sugar")}`, align: "right", mono: true, render: bold },
+    { key: "totalJowar", label: `${t("reports.total")} ${t("transactions.jowar")}`, align: "right", mono: true, render: bold },
+    { key: "totalAmount", label: `${t("reports.total")} ${t("transactions.amount")} (₹)`, align: "right", mono: true, render: bold },
+    { key: "totalTransactions", label: t("reports.totalTxns"), align: "right", mono: true },
     { key: "totalFamilies", label: t("reports.familiesServed"), align: "right", mono: true,
       render: (v) => <strong className="text-emerald-700">{formatNumber(Number(v))}</strong> },
   ];
 
   // Which daily-summary columns to show and print. Date is always kept; the
-  // choice is remembered per browser.
-  const visibleDailyColumns = dailyColumns.filter(
-    (c) => c.key === "date" || dailyColumnKeys === null || dailyColumnKeys.includes(String(c.key))
-  );
+  // choice is remembered per browser. Before any choice, a short default set
+  // (totals per item) keeps the table readable; the scheme split is one click away.
+  const shownKeys = dailyColumnKeys ?? DEFAULT_DAILY_COLUMNS;
+  const visibleDailyColumns = dailyColumns.filter((c) => c.key === "date" || shownKeys.includes(String(c.key)));
 
   const hasActiveFilter = monthFilter !== "ALL" || !!fromDate || !!toDate;
 
+  const schemeRows = enriched.filter((tx) => tx.scheme === schemeView);
+  const schemeTotals = {
+    families: countFamilies(schemeRows),
+    wheat: schemeRows.reduce((s, r) => s + r.wheat, 0),
+    rice: schemeRows.reduce((s, r) => s + r.rice, 0),
+    sugar: schemeRows.reduce((s, r) => s + r.sugar, 0),
+    saree: schemeRows.reduce((s, r) => s + r.saree, 0),
+    jowar: schemeRows.reduce((s, r) => s + r.jowar, 0),
+  };
+
+  const reports = [
+    { id: "daily", label: t("reports.dailySummary"), desc: t("reports.descDaily") },
+    { id: "scheme", label: t("reports.schemeWise"), desc: t("reports.descScheme") },
+    { id: "pending", label: t("reports.pendingList"), desc: t("reports.descPending") },
+    { id: "goshwara", label: t("reports.goshwara"), desc: t("reports.descGoshwara") },
+    { id: "monthlyDates", label: t("reports.monthlyDates"), desc: t("reports.descMonthlyDates") },
+    { id: "multiTxn", label: t("reports.multiTxn"), desc: t("reports.descMultiTxn") },
+  ];
+  const current = reports.find((r) => r.id === reportType) ?? reports[0];
+
   if (transactions.length === 0) {
     return (
-      <div className="p-6">
-        <h1 className="text-xl font-bold mb-2">📑 {t("reports.title")}</h1>
+      <div className="p-6 space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("reports.title")}</h1>
         <EmptyState icon="📑" title={t("reports.noDataTitle")} description={t("reports.noDataDesc")} />
       </div>
     );
   }
 
   return (
-    <div className="p-6 space-y-4">
-      <div className="no-print flex justify-between items-start flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold">📑 {t("reports.title")}</h1>
-          <p className="text-sm text-gray-500">
-            {scopeLabel} · {monthLabel} · {formatNumber(scopedTransactions.length)} record(s)
-          </p>
-        </div>
-
-        <div className="flex gap-3 items-center flex-wrap">
-          {/* Month filter */}
-          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
-
-          {/* Date range filter */}
-          <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
-
-          {hasActiveFilter && (
-            <button
-              onClick={() => { setMonthFilter("ALL"); setFromDate(""); setToDate(""); }}
-              className="text-xs text-gray-400 hover:text-gray-600 underline"
-            >
-              {t("common.clearFilters")}
-            </button>
-          )}
-        </div>
+    <div className="p-6 space-y-5">
+      {/* Header */}
+      <div className="no-print">
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("reports.title")}</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          {scopeLabel} · {monthLabel} · {t("transactions.recordsOf", { shown: formatNumber(scopedTransactions.length), total: formatNumber(transactions.length) })}
+        </p>
       </div>
 
-      <div className="no-print">
-        <TabGroup
-          tabs={[
-            { id: "daily", label: t("reports.dailySummary") },
-            { id: "scheme", label: t("reports.schemeWise") },
-            { id: "pending", label: t("reports.pendingList") },
-            { id: "goshwara", label: t("reports.goshwara") },
-            { id: "monthlyDates", label: t("reports.monthlyDates") },
-            { id: "multiTxn", label: t("reports.multiTxn") },
-          ]}
-          active={reportType}
-          onChange={setReportType}
-        />
+      {/* Which report + period */}
+      <div className="no-print card p-4 space-y-4">
+        <div>
+          <TabGroup tabs={reports} active={reportType} onChange={setReportType} />
+          <p className="-mt-3 text-xs text-gray-500">{current.desc}</p>
+        </div>
+        {/* Monthly Dates picks its own months; the period filter doesn't apply there. */}
+        {reportType !== "monthlyDates" && (
+          <div className="flex flex-wrap items-end gap-4 border-t border-gray-100 pt-4">
+            <div>
+              <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.month")}</div>
+              <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
+            </div>
+            <div>
+              <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.dateRange")}</div>
+              <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
+            </div>
+            {hasActiveFilter && (
+              <button
+                onClick={() => { setMonthFilter("ALL"); setFromDate(""); setToDate(""); }}
+                className="mb-2 text-xs font-medium text-blue-600 hover:underline"
+              >
+                {t("common.clearFilters")}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Daily Summary */}
       {reportType === "daily" && (
         <>
-          <div className="no-print flex justify-end gap-2">
-            <ColumnPicker
-              label={t("reports.columns")}
-              options={dailyColumns.map((c) => ({ key: String(c.key), label: c.label, locked: c.key === "date" }))}
-              selected={visibleDailyColumns.map((c) => String(c.key))}
-              onChange={changeDailyColumns}
-              selectAllLabel={t("reports.selectAllColumns")}
-              clearLabel={t("reports.clearColumns")}
-            />
-            <button onClick={() => window.print()} className="btn-secondary text-xs">
-              🖨️ {t("reports.printReport")}
-            </button>
+          <div className="no-print flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-gray-500">{dailyColumnKeys === null ? t("reports.columnsHint") : ""}</span>
+            <div className="flex gap-2">
+              <ColumnPicker
+                label={t("reports.columns")}
+                options={dailyColumns.map((c) => ({ key: String(c.key), label: c.label, locked: c.key === "date" }))}
+                selected={visibleDailyColumns.map((c) => String(c.key))}
+                onChange={changeDailyColumns}
+                selectAllLabel={t("reports.selectAllColumns")}
+                clearLabel={t("reports.clearColumns")}
+              />
+              <button onClick={() => window.print()} className="btn-secondary">
+                {t("reports.printReport")}
+              </button>
+            </div>
           </div>
           <div className="no-print">
             <DataTable<DailySummary>
@@ -291,43 +320,72 @@ export default function ReportsPage() {
       {/* Scheme-wise */}
       {reportType === "scheme" && (
         <>
-        <div className="no-print flex justify-end">
-          <button onClick={() => printSchemeReport("ALL")} className="btn-secondary text-xs">
-            🖨️ {t("reports.printReport")} (PHH + AAY)
-          </button>
+        <div className="no-print flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
+            {(["PHH", "AAY"] as const).map((s) => (
+              <button key={s} onClick={() => setSchemeView(s)}
+                className={cn(
+                  "px-4 py-1.5 rounded-md text-sm font-medium transition-all",
+                  schemeView === s ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
+                )}>
+                {s} <span className="font-normal text-gray-400">· {s === "PHH" ? t("dashboard.priorityHousehold") : t("dashboard.antyodaya")}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => printSchemeReport(schemeView)} className="btn-secondary">
+              {t("reports.printReport")} ({schemeView})
+            </button>
+            <button onClick={() => printSchemeReport("ALL")} className="btn-secondary">
+              {t("reports.printReport")} (PHH + AAY)
+            </button>
+          </div>
         </div>
-        <div className="no-print grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {([
-            { scheme: "PHH", title: t("dashboard.priorityHousehold"), tone: "text-blue-800" },
-            { scheme: "AAY", title: t("dashboard.antyodaya"), tone: "text-amber-800" },
-          ] as const).map(({ scheme, title, tone }) => (
-            <div key={scheme} className="card p-5">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h3 className={`text-sm font-semibold ${tone}`}>{scheme} — {title}</h3>
-                <button onClick={() => printSchemeReport(scheme)} className="btn-secondary text-xs">
-                  🖨️ {t("reports.printReport")}
-                </button>
-              </div>
-              <DataTable<Transaction & { customerName?: string }>
-                columns={[
-                  { key: "date", label: t("transactions.date"), mono: true, render: (v) => formatDate(dateOnly(String(v))) },
-                  { key: "srcNo", label: t("transactions.srcNo"), mono: true },
-                  { key: "customerName", label: t("transactions.customerName"), render: (v) => String(v) || "—" },
-                  { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
-                  { key: "wheat", label: t("transactions.wheat"), align: "right", mono: true },
-                  { key: "rice", label: t("transactions.rice"), align: "right", mono: true },
-                  { key: "sugar", label: t("transactions.sugar"), align: "right", mono: true },
-                  // Only the AAY table has a saree column.
-                  ...(scheme === "AAY"
-                    ? [{ key: "saree", label: t("transactions.saree"), align: "right" as const, mono: true }]
-                    : []),
-                  { key: "jowar", label: t("transactions.jowar"), align: "right", mono: true },
-                ]}
-                data={enriched.filter((tx) => tx.scheme === scheme)}
-                maxHeight={450}
-              />
+
+        <div className="no-print card grid grid-cols-3 sm:grid-cols-6 divide-x divide-gray-100">
+          {[
+            { label: t("transactions.families"), value: schemeTotals.families },
+            { label: t("transactions.title"), value: schemeRows.length },
+            { label: t("transactions.wheat"), value: schemeTotals.wheat },
+            { label: t("transactions.rice"), value: schemeTotals.rice },
+            { label: t("transactions.sugar"), value: schemeTotals.sugar },
+            schemeView === "AAY" && schemeTotals.saree > 0
+              ? { label: t("transactions.saree"), value: schemeTotals.saree }
+              : { label: t("transactions.jowar"), value: schemeTotals.jowar },
+          ].map((x) => (
+            <div key={x.label} className="p-3 min-w-0">
+              <div className="text-[11px] text-gray-500 truncate">{x.label}</div>
+              <div className="text-lg font-semibold font-mono text-gray-900">{formatNumber(x.value)}</div>
             </div>
           ))}
+        </div>
+
+        <div className="no-print">
+          <DataTable<SchemeRow>
+            key={schemeView}
+            columns={[
+              { key: "date", label: t("transactions.date"), mono: true, render: (v) => formatDate(dateOnly(String(v))) },
+              { key: "customer", label: t("transactions.customer"),
+                render: (_v, row) => (
+                  <div>
+                    <div className="text-gray-900">{row.customerName || <span className="text-gray-400">—</span>}</div>
+                    <div className="font-mono text-[11px] text-gray-400">{row.srcNo}</div>
+                  </div>
+                ) },
+              { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
+              { key: "wheat", label: t("transactions.wheat"), align: "right", mono: true },
+              { key: "rice", label: t("transactions.rice"), align: "right", mono: true },
+              { key: "sugar", label: t("transactions.sugar"), align: "right", mono: true },
+              // Only AAY families get a saree.
+              ...(schemeView === "AAY"
+                ? [{ key: "saree", label: t("transactions.saree"), align: "right" as const, mono: true }]
+                : []),
+              { key: "jowar", label: t("transactions.jowar"), align: "right", mono: true },
+            ]}
+            data={schemeRows}
+            maxHeight={600}
+            pageSize={30}
+          />
         </div>
 
         {/* Print-only: full, unpaginated record lists for both schemes */}

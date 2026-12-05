@@ -90,8 +90,8 @@ export function MonthlyDatesTab({
           </select>
         ))}
 
-        <button onClick={() => window.print()} className="btn-secondary text-xs">
-          🖨️ {t("reports.printReport")}
+        <button onClick={() => window.print()} className="btn-secondary">
+          {t("reports.printReport")}
         </button>
       </div>
 

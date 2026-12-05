@@ -76,7 +76,7 @@ export function MultiTransactionReport({
   return (
     <div className="space-y-4">
       <div className="no-print card p-5">
-        <h3 className="text-sm font-semibold">🔁 {t("reports.multiTxn")}</h3>
+        <h3 className="text-sm font-semibold">{t("reports.multiTxn")}</h3>
         <p className="text-xs text-gray-400 mt-0.5 mb-4">{t("reports.multiTxnSub")}</p>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {tiles.map((x) => (
@@ -107,7 +107,7 @@ export function MultiTransactionReport({
             </button>
           ))}
         </div>
-        <button onClick={() => window.print()} className="btn-secondary text-xs">🖨️ {t("reports.printReport")}</button>
+        <button onClick={() => window.print()} className="btn-secondary">{t("reports.printReport")}</button>
       </div>
 
       <div className="card p-5 print:shadow-none print:p-0">
