@@ -141,30 +141,40 @@ export function StockCard({
 }) {
   const { t } = useTranslation();
   const inLabel = source === "allotment" ? "inventory.allotted" : source === "mixed" ? "inventory.receivedOrAllotted" : "inventory.received";
-  const notes = [
-    opening !== undefined && `${t("inventory.opening")} ${formatNumber(opening)}`,
-    allotted !== undefined && `${t("inventory.allotted")} ${formatNumber(allotted)}`,
-  ].filter(Boolean);
+  // What was there to give out, and how much of it went: the bar.
+  const available = (opening ?? 0) + received;
+  const pct = available > 0 ? Math.min(100, Math.round((distributed / available) * 100)) : 0;
   const figures = [
-    { label: t(inLabel), value: received, tone: "text-blue-600" },
-    { label: t("inventory.distributed"), value: distributed, tone: "text-emerald-600" },
-    { label: balanceLabel, value: balance, tone: "text-violet-600" },
-  ];
+    opening !== undefined && { label: t("inventory.opening"), value: opening },
+    { label: t(inLabel), value: received },
+    { label: t("inventory.distributed"), value: distributed },
+  ].filter(Boolean) as { label: string; value: number }[];
   return (
-    <div className="card p-4 border-l-4 border-l-blue-600">
-      <div className="text-xs font-semibold text-gray-500 uppercase mb-3">
-        {name} <span className="font-normal normal-case text-gray-400">({unit})</span>
+    <div className="rounded-xl border border-gray-100 p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold text-gray-900 truncate">{name}</span>
+        <span className="text-xs text-gray-400">{unit}</span>
       </div>
+      <div className="mt-2 text-[11px] text-gray-500">{balanceLabel}</div>
+      <div className={cn("text-2xl font-semibold font-mono", balance < 0 ? "text-red-600" : "text-gray-900")}>
+        {formatNumber(balance)}
+      </div>
+      <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+        <div className="h-full rounded-full bg-blue-500" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-1 text-[11px] text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
       {/* Sized by content, wrapping when tight: "3,360.5" must never run into its neighbour. */}
-      <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-center">
+      <div className="mt-3 flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-gray-100 pt-3 text-[11px]">
         {figures.map((f) => (
-          <div key={f.tone}>
-            <div className={cn("text-sm font-bold font-mono", f.tone)}>{formatNumber(f.value)}</div>
-            <div className="text-[10px] text-gray-400">{f.label}</div>
+          <div key={f.label}>
+            <div className="text-gray-400">{f.label}</div>
+            <div className="font-mono text-gray-700">{formatNumber(f.value)}</div>
           </div>
         ))}
       </div>
-      {notes.length > 0 && <div className="mt-2 pt-2 border-t border-gray-100 text-[10px] text-gray-500">{notes.join(" · ")}</div>}
+      {allotted !== undefined && (
+        <div className="mt-2 text-[11px] text-gray-400">{t("inventory.allotted")} {formatNumber(allotted)}</div>
+      )}
     </div>
   );
 }

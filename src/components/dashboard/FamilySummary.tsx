@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Badge, KPICard } from "@/components/ui";
+import { useMemo, useState, type ReactNode } from "react";
+import { Badge } from "@/components/ui";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useStore } from "@/store/useStore";
 import { cn, formatMonth, formatNumber } from "@/lib/utils";
@@ -56,23 +56,23 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
   return (
     <details className="group mt-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
       <summary className="cursor-pointer select-none font-medium text-gray-500 hover:text-gray-700">
-        🧮 {t("dashboard.showMath")}
+        {t("dashboard.showMath")}
       </summary>
       <div className="mt-2 space-y-1.5">
       <div>
-        🏪 {n(s.servedByScheme.total)} {t("dashboard.eqServedAtShop")} ={" "}
+        {n(s.servedByScheme.total)} {t("dashboard.eqServedAtShop")} ={" "}
         <span className="text-emerald-700">{n(s.collected.total)} {t("dashboard.eqMyCustomers")}</span>
         {" + "}<span className="text-amber-700">{n(s.disabledServed.total)} {t("dashboard.eqDisabled")}</span>
         {" + "}<span className="text-cyan-700">{n(s.otherShop.total)} {t("dashboard.eqOtherShop")}</span>
         {" + "}<span className="text-indigo-700">{n(s.unlisted.total)} {t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster")}</span>
       </div>
       <div>
-        👥 {n(allRegistered(s).total)} {t("dashboard.eqRegistered")} ={" "}
+        {n(allRegistered(s).total)} {t("dashboard.eqRegistered")} ={" "}
         <span className="text-gray-800">{n(s.registered.total)} {t("dashboard.eqActive")}</span>
         {" + "}<span className="text-amber-700">{n(s.disabledRegistered.total)} {t("dashboard.eqDisabled")}</span>
       </div>
       <div>
-        ✅ {n(s.registered.total)} {t("dashboard.eqActive")} ={" "}
+        {n(s.registered.total)} {t("dashboard.eqActive")} ={" "}
         <span className="text-emerald-700">{n(s.collected.total)} {t("dashboard.eqTook")}</span>
         {" + "}<span className="text-red-600">{n(s.pending.total)} {t("dashboard.eqNotTaken")}</span>
       </div>
@@ -97,10 +97,10 @@ function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; f
     { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, tone: "text-indigo-700", bar: "bg-indigo-500" },
   ];
   return (
-    <div className="card p-5 mb-4 border-l-4 border-l-blue-600">
+    <div className="rounded-xl bg-blue-50/50 p-5 mb-4">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <div>
-          <div className="text-[13px] font-medium text-apple-secondary">📈 {t("dashboard.coverage")}</div>
+          <div className="text-[13px] font-medium text-gray-600">{t("dashboard.coverage")}</div>
           <div className="mt-1 text-5xl font-bold tracking-tight font-mono text-blue-600">{registered > 0 ? `${value.toFixed(2)}%` : "—"}</div>
           <div className="mt-1 text-xs text-gray-500">
             {registered > 0
@@ -109,7 +109,7 @@ function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; f
           </div>
           {dealersWithoutList.length > 0 && (
             <div className="mt-1 text-xs text-amber-700">
-              ⚠️ {t("dashboard.coverageExcludes", { dealers: dealersWithoutList.join(", ") })}
+              {t("dashboard.coverageExcludes", { dealers: dealersWithoutList.join(", ") })}
             </div>
           )}
         </div>
@@ -137,7 +137,7 @@ type ListTab = "pending" | "otherShop" | "unlisted" | "disabled";
 type SchemeFilter = "ALL" | "PHH" | "AAY";
 
 export function FamilySummarySection({
-  summary, coverage, dealersWithoutList, isAllMonths, monthCount, fileMode = false,
+  summary, coverage, dealersWithoutList, isAllMonths, monthCount, fileMode = false, children,
 }: {
   summary: FamilySummary; isAllMonths: boolean; monthCount: number;
   /** The families the coverage percentage is about: `summary` without dealers that have no customer list. */
@@ -145,6 +145,8 @@ export function FamilySummarySection({
   dealersWithoutList: string[];
   /** The dealer's customers are his latest government file's cards. */
   fileMode?: boolean;
+  /** Shown between the summary and the family lists (the dashboard puts stock there). */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const unlistedLabel = t(fileMode ? "dashboard.notInFileFamilies" : "dashboard.unlistedFamilies");
@@ -206,12 +208,11 @@ export function FamilySummarySection({
     setExpanded(false);
     document.getElementById("family-lists")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-
   return (
     <>
       <div className="card p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <h3 className="text-sm font-semibold">👨‍👩‍👧‍👦 {t("dashboard.familySummary")}</h3>
+          <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.familySummary")}</h3>
           <div className="text-xs text-gray-500">
             {t("dashboard.familiesServed", { count: formatNumber(totalServed) })} ·{" "}
             {t("dashboard.transactionsCount", { count: formatNumber(s.transactions) })}
@@ -220,86 +221,80 @@ export function FamilySummarySection({
 
         <CoverageCard s={coverage} fileMode={fileMode} dealersWithoutList={dealersWithoutList} />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <KPICard accent="border-l-violet-500" icon="📋" label={t("dashboard.registeredFamilies")}
-            value={allRegistered(s).total}
+        {/* The three figures a dealer looks at first */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <FigureBox label={t("dashboard.registeredFamilies")} value={allRegistered(s).total}
             sub={t("dashboard.activeAndDisabled", {
               active: formatNumber(s.registered.total), disabled: formatNumber(s.disabledRegistered.total),
             })}>
             <SchemeRows count={allRegistered(s)} />
-          </KPICard>
-          <KPICard accent="border-l-emerald-500" icon="✅" label={t("dashboard.tookRation")}
-            value={s.collected.total}
+          </FigureBox>
+          <FigureBox label={t("dashboard.tookRation")} value={s.collected.total} tone="text-emerald-700"
             sub={t("dashboard.ofActivePct", {
               count: formatNumber(s.registered.total), pct: pct(s.collected.total, s.registered.total),
             })}>
             <SchemeRows count={s.collected} of={s.registered} />
-          </KPICard>
-          <KPICard accent="border-l-red-500" icon="⚠️" label={t("dashboard.notTaken")}
-            value={s.pending.total}
-            sub={`${pct(s.pending.total, s.registered.total)}%`}
+          </FigureBox>
+          <FigureBox label={t("dashboard.notTaken")} value={s.pending.total} tone="text-red-600"
+            sub={`${pct(s.pending.total, s.registered.total)}% · ${t("dashboard.seeList")}`}
             onClick={() => openList("pending")} active={tab === "pending"}>
             <SchemeRows count={s.pending} of={s.registered} />
-          </KPICard>
+          </FigureBox>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-          <KPICard accent="border-l-cyan-500" icon="🔁" label={t("dashboard.otherShopFamilies")}
-            value={s.otherShop.total} sub={t("dashboard.otherShopSub")}
-            onClick={() => openList("otherShop")} active={tab === "otherShop"}>
-            <SchemeRows count={s.otherShop} />
-            {otherShopsByHome.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-gray-100">
-                <div className="text-[11px] font-medium text-gray-400 mb-1">{t("dashboard.homeShops")}</div>
-                <ul className="space-y-1 text-xs">
-                  {otherShopsByHome.map(([fps, count]) => (
-                    <li key={fps || "unknown"} className="flex justify-between gap-2">
-                      <ShopTag fps={fps} className="min-w-0 text-left text-cyan-800" />
-                      <span className="font-mono text-gray-500 flex-shrink-0">{formatNumber(count)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </KPICard>
-          <KPICard accent="border-l-indigo-500" icon="🆕" label={unlistedLabel}
-            value={s.unlisted.total} sub={t(fileMode ? "dashboard.notInFileSub" : "dashboard.unlistedSub")}
-            onClick={() => openList("unlisted")} active={tab === "unlisted"}>
-            <SchemeRows count={s.unlisted} />
-          </KPICard>
-          <KPICard accent="border-l-amber-500" icon="🚫" label={t("dashboard.disabledFamilies")}
-            value={s.disabledServed.total} sub={t("dashboard.disabledSub")}
-            onClick={() => openList("disabled")} active={tab === "disabled"}>
-            <SchemeRows count={s.disabledServed} />
-          </KPICard>
+        {/* Others served at this shop: small, each opens its list */}
+        <div className="mt-4">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-gray-500 mb-2">{t("dashboard.alsoServed")}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {([
+              { key: "otherShop", label: t("dashboard.otherShopFamilies"), sub: t("dashboard.otherShopSub"), count: s.otherShop.total, dot: "bg-cyan-500" },
+              { key: "unlisted", label: unlistedLabel, sub: t(fileMode ? "dashboard.notInFileSub" : "dashboard.unlistedSub"), count: s.unlisted.total, dot: "bg-indigo-500" },
+              { key: "disabled", label: t("dashboard.disabledFamilies"), sub: t("dashboard.disabledSub"), count: s.disabledServed.total, dot: "bg-amber-500" },
+            ] as const).map((x) => (
+              <button key={x.key} onClick={() => openList(x.key)} title={x.sub}
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:bg-gray-50",
+                  tab === x.key ? "border-blue-300 bg-blue-50/40" : "border-gray-100"
+                )}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={cn("h-2 w-2 flex-shrink-0 rounded-full", x.dot)} />
+                  <span className="truncate text-xs text-gray-700">{x.label}</span>
+                </span>
+                <span className="font-mono text-sm font-semibold text-gray-900">{formatNumber(x.count)}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <FamilyEquations s={s} fileMode={fileMode} />
 
         {isAllMonths && monthCount > 1 && (
-          <p className="mt-4 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">ℹ️ {t("dashboard.allMonthsNote")}</p>
+          <p className="mt-3 text-xs text-gray-500">{t("dashboard.allMonthsNote")}</p>
         )}
       </div>
 
+      {children}
+
       <div id="family-lists" className="card p-5 scroll-mt-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1">
+          <div className="flex flex-wrap gap-1.5">
             {tabs.map((tb) => (
               <button key={tb.key} onClick={() => { setTab(tb.key); setExpanded(false); }}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-medium transition",
-                  tab === tb.key ? "bg-white shadow-sm " + tb.tone : "text-gray-500 hover:text-gray-700"
+                  "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                  tab === tb.key ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 )}>
-                {tb.label} <span className="font-mono">({formatNumber(tb.count)})</span>
+                {tb.label}
+                <span className={cn("ml-1.5 font-mono", tab === tb.key ? "text-gray-300" : tb.tone)}>{formatNumber(tb.count)}</span>
               </button>
             ))}
           </div>
-          <div className="flex gap-1">
+          <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
             {(["ALL", "PHH", "AAY"] as SchemeFilter[]).map((f) => (
               <button key={f} onClick={() => { setSchemeFilter(f); setExpanded(false); }}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-medium border transition",
-                  schemeFilter === f ? "bg-blue-600 text-white border-blue-600" : "border-gray-200 text-gray-500 hover:bg-gray-50"
+                  "px-3 py-1 rounded-md text-xs font-medium transition-all",
+                  schemeFilter === f ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
                 )}>
                 {f === "ALL" ? t("dashboard.all") : f}
               </button>
@@ -307,14 +302,29 @@ export function FamilySummarySection({
           </div>
         </div>
 
+        {/* Other-shop families: which shops they belong to */}
+        {tab === "otherShop" && otherShopsByHome.length > 0 && (
+          <div className="mb-4 rounded-xl bg-gray-50 px-3 py-2.5">
+            <div className="text-[11px] font-medium text-gray-500 mb-1.5">{t("dashboard.homeShops")}</div>
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+              {otherShopsByHome.map(([fps, count]) => (
+                <span key={fps || "unknown"} className="inline-flex items-center gap-1.5">
+                  <ShopTag fps={fps} className="text-left text-cyan-800" />
+                  <span className="font-mono text-gray-500">{formatNumber(count)}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {rows.length === 0 ? (
           <div className="text-center text-xs text-gray-400 py-6">{t("dashboard.noneHere")}</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
             {visible.map((r) => (
-              <div key={r.key} className={cn("px-3 py-2 rounded-lg text-xs", rowTone[tab])}>
+              <div key={r.key} className="rounded-xl border border-gray-100 px-3 py-2 text-xs">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="font-semibold text-gray-800 truncate">{r.name}</span>
+                  <span className="font-medium text-gray-900 truncate">{r.name}</span>
                   <Badge text={r.scheme} />
                 </div>
                 <div className="flex justify-between gap-2 mt-0.5 text-gray-500">
@@ -323,8 +333,7 @@ export function FamilySummarySection({
                 </div>
                 {"shop" in r && (
                   // Wraps rather than truncates: a long shop name must stay readable.
-                  <div className="mt-1 flex items-start gap-1 text-cyan-800 break-words">
-                    <span aria-hidden>🏪</span>
+                  <div className="mt-1 break-words text-cyan-800">
                     {r.shop
                       ? <ShopTag fps={String(r.shop)} className="min-w-0 text-left" />
                       : <span className="text-indigo-700">{t("reports.ownShop")} · <span className="font-mono">{ownFps}</span></span>}
@@ -335,7 +344,7 @@ export function FamilySummarySection({
           </div>
         )}
         {rows.length > LIMIT && (
-          <button onClick={() => setExpanded((v) => !v)} className="mt-3 text-xs text-blue-600 hover:underline">
+          <button onClick={() => setExpanded((v) => !v)} className="mt-3 text-xs font-medium text-blue-600 hover:underline">
             {expanded ? t("dashboard.showLess") : t("dashboard.showAll", { count: formatNumber(rows.length) })}
           </button>
         )}
@@ -343,6 +352,28 @@ export function FamilySummarySection({
     </>
   );
 }
+
+/** One headline family figure; clickable when it opens a list. */
+function FigureBox({ label, value, sub, tone, onClick, active, children }: {
+  label: string; value: number; sub?: string; tone?: string;
+  onClick?: () => void; active?: boolean; children?: ReactNode;
+}) {
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag onClick={onClick}
+      className={cn(
+        "rounded-xl border p-4 text-left",
+        onClick && "transition hover:bg-gray-50",
+        active ? "border-blue-300" : "border-gray-100"
+      )}>
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className={cn("mt-1 text-2xl font-semibold font-mono", tone ?? "text-gray-900")}>{formatNumber(value)}</div>
+      {sub && <div className="mt-0.5 text-xs text-gray-400">{sub}</div>}
+      {children}
+    </Tag>
+  );
+}
+
 
 export function MonthWiseFamilyTable({
   rows, selected, onSelect, fileMode = false,
@@ -357,7 +388,7 @@ export function MonthWiseFamilyTable({
   const td = "px-3 py-2 text-right font-mono whitespace-nowrap";
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold">📅 {t("dashboard.monthWise")}</h3>
+      <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.monthWise")}</h3>
       <p className="text-xs text-gray-400 mt-0.5 mb-3">{t("dashboard.monthWiseNote")}</p>
       <div className="overflow-x-auto -mx-5 px-5">
         <table className="w-full text-xs">
@@ -365,11 +396,11 @@ export function MonthWiseFamilyTable({
             <tr className="bg-gray-50 text-gray-500">
               <th className="px-3 pt-2 text-left font-semibold" rowSpan={2}>{t("dashboard.month")}</th>
               <th className={cn(th, "text-center text-gray-700 border-b border-gray-200")} colSpan={5}>
-                🏪 {t("dashboard.servedAtShop")}
+                {t("dashboard.servedAtShop")}
               </th>
               <th className="w-3" rowSpan={2} />
               <th className={cn(th, "text-center text-gray-700 border-b border-gray-200")} colSpan={4}>
-                👥 {t("dashboard.masterGroup")}
+                {t("dashboard.masterGroup")}
               </th>
             </tr>
             <tr className="bg-gray-50 text-gray-500 border-b border-gray-200">

@@ -119,6 +119,9 @@ const en = {
     txnEquation: "{txns} transactions = {single} families × 1 + {multi} families with {multiTxns} transactions",
     viewMultiReport: "See which families and items →",
     homeShops: "Shops these families belong to",
+    seeList: "see list",
+    alsoServed: "Others who took ration at your shop",
+    openInventory: "Open Inventory →",
   },
   transactions: {
     title: "Transactions",
@@ -663,6 +666,9 @@ const hi: typeof en = {
     txnEquation: "{txns} लेन-देन = {single} परिवार × 1 + {multi} परिवार के {multiTxns} लेन-देन",
     viewMultiReport: "कौन-से परिवार और सामान, देखें →",
     homeShops: "ये परिवार किन दुकानों के हैं",
+    seeList: "सूची देखें",
+    alsoServed: "आपकी दुकान से राशन लेने वाले अन्य",
+    openInventory: "इन्वेंटरी खोलें →",
   },
   transactions: {
     title: "लेन-देन",
@@ -1207,6 +1213,9 @@ const mr: typeof en = {
     txnEquation: "{txns} व्यवहार = {single} कुटुंबे × 1 + {multi} कुटुंबांचे {multiTxns} व्यवहार",
     viewMultiReport: "कोणती कुटुंबे आणि साहित्य, पहा →",
     homeShops: "ही कुटुंबे कोणत्या दुकानांची आहेत",
+    seeList: "यादी पहा",
+    alsoServed: "तुमच्या दुकानातून राशन घेतलेले इतर",
+    openInventory: "इन्व्हेंटरी उघडा →",
   },
   transactions: {
     title: "व्यवहार",

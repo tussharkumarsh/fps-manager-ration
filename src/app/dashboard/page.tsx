@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import { useStore } from "@/store/useStore";
 import { EmptyState, MiniStat, MonthFilter, StockCard } from "@/components/ui";
-import { calculateMonthlyStats, calculateChartData, periodLabel, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
+import { cn, calculateMonthlyStats, calculateChartData, periodLabel, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
 import { monthlyTransactionBreakdown } from "@/lib/multiTransactions";
 import Link from "next/link";
@@ -19,14 +19,13 @@ import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import type { Customer, StockFigure, Transaction } from "@/types";
 
-const COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#dc2626", "#0891b2"];
 
 const STOCK_ITEMS = [
-  { key: "wheat", unit: "Kg", icon: "🌾" },
-  { key: "rice", unit: "Kg", icon: "🍚" },
-  { key: "sugar", unit: "Kg", icon: "🧂" },
-  { key: "jowar", unit: "Kg", icon: "🌽" },
-  { key: "saree", unit: "Pcs", icon: "👘" },
+  { key: "wheat", unit: "Kg" },
+  { key: "rice", unit: "Kg" },
+  { key: "sugar", unit: "Kg" },
+  { key: "jowar", unit: "Kg" },
+  { key: "saree", unit: "Pcs" },
 ] as const;
 
 /** Saved stock figures for a ration month ("YYYY-MM") or "ALL"; null while loading or when they can't be read. */
@@ -87,6 +86,7 @@ export default function DashboardPage() {
   useAutoLoadMonth(settings.month, settings.year);
 
   const [monthFilter, setMonthFilter] = useState<string>(getCurrentMonth());
+  const [chartView, setChartView] = useState<"items" | "txns">("items");
   const monthOptions = useMemo(() => getDistinctMonths(transactions), [transactions]);
 
   const stock = useStock(monthFilter, viewingDealer?.fpsId, status === "authenticated");
@@ -168,18 +168,21 @@ export default function DashboardPage() {
   const itemCardsSection = (
     <div className="card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
-        <h3 className="text-sm font-semibold">📦 {t("inventory.availableStock")}</h3>
-        <span className="text-xs text-gray-400">
-          {monthFilter === "ALL" ? t("inventory.stockAllMonths") : `${t("inventory.asOfEndOf")} ${period}`} · {stockNote}
-        </span>
+        <div>
+          <h3 className="text-sm font-semibold text-gray-900">{t("inventory.availableStock")}</h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            {monthFilter === "ALL" ? t("inventory.stockAllMonths") : `${t("inventory.asOfEndOf")} ${period}`} · {stockNote}
+          </p>
+        </div>
+        <Link href="/inventory" className="text-xs font-medium text-blue-600 hover:underline">{t("dashboard.openInventory")}</Link>
       </div>
       {stock && (
-        <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-3">
           {STOCK_ITEMS.map((item) => {
             const f = stock.find((x) => x.key === item.key);
             if (!f) return null;
             return (
-              <StockCard key={item.key} name={`${item.icon} ${t(`transactions.${item.key}`)}`} unit={item.unit}
+              <StockCard key={item.key} name={t(`transactions.${item.key}`)} unit={item.unit}
                 received={f.received} distributed={f.distributed} balance={f.closing} balanceLabel={t("inventory.remaining")}
                 source={f.source}
                 opening={f.source !== "allotment" && monthFilter !== "ALL" ? f.opening : undefined}
@@ -191,15 +194,33 @@ export default function DashboardPage() {
     </div>
   );
 
+  const header = (
+    <div className="flex justify-between items-start flex-wrap gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("dashboard.title")}</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          {transactions.length === 0
+            ? `${scopeLabel} · ${getMonthName(parseInt(settings.month))} ${settings.year}`
+            : `${scopeLabel} · ${period} · ${t("transactions.recordsOf", { shown: formatNumber(scopedTransactions.length), total: formatNumber(transactions.length) })}`}
+        </p>
+      </div>
+      {transactions.length > 0 && (
+        <div className="flex gap-3 items-center">
+          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
+          {monthFilter !== "ALL" && (
+            <button onClick={() => setMonthFilter("ALL")} className="text-xs font-medium text-blue-600 hover:underline">
+              {t("dashboard.allMonths")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   if (transactions.length === 0) {
     return (
-      <div className="p-6 space-y-6">
-        <div>
-          <h1 className="text-xl font-bold mb-2">📊 {t("dashboard.title")}</h1>
-          <p className="text-sm text-gray-500 mb-6">
-            {scopeLabel} · {getMonthName(parseInt(settings.month))} {settings.year}
-          </p>
-        </div>
+      <div className="p-6 space-y-5">
+        {header}
         {itemCardsSection}
         <EmptyState
           icon="📋"
@@ -210,34 +231,14 @@ export default function DashboardPage() {
     );
   }
 
+  const axis = { fontSize: 11, tick: { fill: "#94a3b8" } };
+  const tip = { contentStyle: { fontSize: 12, borderRadius: 8 } };
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-start flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold">📊 {t("dashboard.title")}</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {scopeLabel} · {period} · {formatNumber(scopedTransactions.length)} record(s)
-          </p>
-        </div>
+    <div className="p-6 space-y-5">
+      {header}
 
-        <div className="flex gap-3 items-center flex-wrap">
-          <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
-
-          {monthFilter !== "ALL" && (
-            <button
-              onClick={() => setMonthFilter("ALL")}
-              className="text-xs text-gray-400 hover:text-gray-600 underline"
-            >
-              {t("common.clearFilters")}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Item cards: the government stock register's figures (see StockFigure) */}
-      {itemCardsSection}
-
-      {/* Family summary: matched against active Customer Master families */}
+      {/* Families first; stock between the summary and the family lists */}
       <FamilySummarySection
         fileMode={fileMode}
         key={monthFilter}
@@ -246,15 +247,75 @@ export default function DashboardPage() {
         dealersWithoutList={dealersWithoutList}
         isAllMonths={monthFilter === "ALL"}
         monthCount={monthlyFamilies.length}
-      />
+      >
+        {itemCardsSection}
+      </FamilySummarySection>
+
+      {/* Day by day: items given out, or transactions per scheme */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div className="xl:col-span-2 card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 className="text-sm font-semibold text-gray-900">
+              {chartView === "items" ? t("dashboard.dailyDistribution") : t("dashboard.dailyTransactionsByScheme")}
+            </h3>
+            <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
+              {(["items", "txns"] as const).map((v) => (
+                <button key={v} onClick={() => setChartView(v)}
+                  className={cn(
+                    "px-3 py-1 rounded-md text-xs font-medium transition-all",
+                    chartView === v ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
+                  )}>
+                  {v === "items" ? t("transactions.items") : t("transactions.title")}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={280}>
+            {chartView === "items" ? (
+              <BarChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                <XAxis dataKey="date" {...axis} />
+                <YAxis {...axis} />
+                <Tooltip {...tip} />
+                <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="wheat" fill="#2563eb" name={t("transactions.wheat")} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="rice" fill="#059669" name={t("transactions.rice")} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="sugar" fill="#d97706" name={t("transactions.sugar")} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="jowar" fill="#7c3aed" name={t("transactions.jowar")} radius={[4, 4, 0, 0]} />
+              </BarChart>
+            ) : (
+              <LineChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                <XAxis dataKey="date" {...axis} />
+                <YAxis {...axis} />
+                <Tooltip {...tip} />
+                <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                <Line type="monotone" dataKey="phh" stroke="#2563eb" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="aay" stroke="#d97706" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
+              </LineChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+
+        <div className="card p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.schemeSplitFamilies")}</h3>
+            <SplitPie data={schemeData} colors={["#2563eb", "#d97706"]} />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.authMethods")}</h3>
+            <SplitPie data={authData} colors={["#059669", "#7c3aed", "#0891b2"]} />
+          </div>
+        </div>
+      </div>
 
       {/* Transactions reconciled with families: single vs repeat visits */}
       <div className="card p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <h3 className="text-sm font-semibold">🧾 {t("dashboard.txnReconcile")}</h3>
+          <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.txnReconcile")}</h3>
           {txnBreakdown.multiFamilies > 0 && (
             <Link href={`/reports?tab=multiTxn&month=${encodeURIComponent(monthFilter)}`}
-              className="text-xs text-blue-600 hover:underline">
+              className="text-xs font-medium text-blue-600 hover:underline">
               {t("dashboard.viewMultiReport")}
             </Link>
           )}
@@ -283,53 +344,6 @@ export default function DashboardPage() {
       {monthlyFamilies.length > 1 && (
         <MonthWiseFamilyTable rows={monthlyFamilies} selected={monthFilter} onSelect={setMonthFilter} fileMode={fileMode} />
       )}
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="lg:col-span-2 card p-5">
-          <h3 className="text-sm font-semibold mb-4">{t("dashboard.dailyDistribution")}</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis dataKey="date" fontSize={11} tick={{ fill: "#94a3b8" }} />
-              <YAxis fontSize={11} tick={{ fill: "#94a3b8" }} />
-              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-              <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="wheat" fill="#2563eb" name="Wheat" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="rice" fill="#059669" name="Rice" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="sugar" fill="#d97706" name="Sugar" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="jowar" fill="#7c3aed" name="Jowar" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold mb-4">{t("dashboard.schemeSplitFamilies")}</h3>
-          <SplitPie data={schemeData} colors={COLORS} />
-        </div>
-
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold mb-4">{t("dashboard.authMethods")}</h3>
-          <SplitPie data={authData} colors={COLORS.slice(2)} />
-        </div>
-      </div>
-
-      {/* Trend Line */}
-      <div className="card p-5">
-        <h3 className="text-sm font-semibold mb-4">{t("dashboard.dailyTransactionsByScheme")}</h3>
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis dataKey="date" fontSize={11} tick={{ fill: "#94a3b8" }} />
-            <YAxis fontSize={11} tick={{ fill: "#94a3b8" }} />
-            <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-            <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-            <Line type="monotone" dataKey="phh" stroke="#2563eb" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
-            <Line type="monotone" dataKey="aay" stroke="#d97706" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
     </div>
   );
 }
