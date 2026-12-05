@@ -11,7 +11,8 @@ import { homeFpsOf } from "@/lib/otherShops";
 import { relevantShopIds } from "@/lib/shopCards";
 import { myCustomers } from "@/lib/familySummary";
 import { masterCountsBySource } from "@/lib/fpsSummary";
-import { EmptyState, KPICard } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 
 
@@ -31,6 +32,7 @@ export default function OtherShopsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncLines, setSyncLines] = useState<{ code: string; ok: boolean; text: string }[]>([]);
+  const [filter, setFilter] = useState<"all" | "missing" | "noPortal">("all");
   const aggregateMode = session?.role === "admin" && !viewingDealer;
   const ownFps = viewingDealer?.fpsId ?? settings.fpsId;
 
@@ -104,10 +106,16 @@ export default function OtherShopsPage() {
     );
   }, [cards, query]);
 
+  const ownCard = cards.find((c) => c.own);
   const otherCards = cards.filter((c) => !c.own);
-  const unsaved = otherCards.filter((c) => !c.saved).length;
+  const savedCount = otherCards.filter((c) => c.saved).length;
+  const unsaved = otherCards.length - savedCount;
   const notInPortal = otherCards.filter((c) => !c.portal).length;
   const withReport = cards.filter((c) => c.report).length;
+  const shownOthers = filtered.filter((c) => !c.own && (
+    filter === "missing" ? !c.saved : filter === "noPortal" ? !c.portal : true
+  ));
+  const showOwn = Boolean(ownCard && filter === "all" && filtered.includes(ownCard));
 
   // The portal lists shops per AFSO office (first 7 digits of the FPS number):
   // fetch the dealer's own office plus every office an other shop belongs to.
@@ -175,74 +183,125 @@ export default function OtherShopsPage() {
     );
   }
 
+  const pct = otherCards.length ? Math.round((savedCount / otherCards.length) * 100) : 0;
+  const filters: { key: typeof filter; label: string; count: number }[] = [
+    { key: "all", label: t("otherShops.allShops"), count: otherCards.length },
+    { key: "missing", label: t("otherShops.detailsMissing"), count: unsaved },
+    { key: "noPortal", label: t("otherShops.notInPortal"), count: notInPortal },
+  ];
+
   return (
-    <div className="p-6 space-y-4">
+    <div className="p-6 space-y-5 max-w-6xl">
+      {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold">🏪 {t("otherShops.title")}</h1>
-          <p className="text-sm text-gray-500 mt-1">FPS {ownFps} · {t("otherShops.subtitle")}</p>
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("otherShops.title")}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t("otherShops.subtitle")}</p>
+        </div>
+        {!readOnly && (
+          <button onClick={() => setEditing("")} className="btn-primary">+ {t("otherShops.addShop")}</button>
+        )}
+      </div>
+
+      {/* Summary */}
+      <div className="card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-gray-100">
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("otherShops.otherShopsTotal")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{otherCards.length}</div>
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("otherShops.detailsSaved")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
+            {savedCount}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
+          </div>
+          <div className="mt-2 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("otherShops.inPortal")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
+            {otherCards.length - notInPortal}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
+          </div>
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("otherShops.withReport")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
+            {withReport}<span className="text-sm font-normal text-gray-400"> / {cards.length}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Update data */}
+      <div className="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-medium text-gray-900">{t("otherShops.updateData")}</div>
+          <div className="text-xs text-gray-500">
+            {notInPortal > 0 ? t("otherShops.notInPortalHint", { count: notInPortal }) : t("otherShops.updateDataHint")}
+          </div>
         </div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={fetchFromPortal} disabled={syncing || officeCodes.length === 0}
-            className="btn-secondary text-sm disabled:opacity-50"
+            className="btn-secondary"
             title={t("otherShops.fetchHint", { codes: officeCodes.join(", ") })}>
-            {syncing ? `⏳ ${t("otherShops.fetching")}` : `🔄 ${t("otherShops.fetchFromPortal")}`}
+            {syncing ? t("otherShops.fetching") : t("otherShops.fetchFromPortal")}
           </button>
           {!readOnly && (
-            <label className={`btn-secondary text-sm cursor-pointer ${uploading ? "opacity-50" : ""}`}
+            <label className={cn("btn-secondary cursor-pointer", uploading && "opacity-50 pointer-events-none")}
               title={t("otherShops.uploadReportHint")}>
-              {uploading ? `⏳ ${t("otherShops.uploading")}` : `📄 ${t("otherShops.uploadReport")}`}
+              {uploading ? t("otherShops.uploading") : t("otherShops.uploadReport")}
               <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={uploadReport} disabled={uploading} />
             </label>
           )}
-          {!readOnly && (
-            <button onClick={() => setEditing("")} className="btn-primary text-sm">+ {t("otherShops.addShop")}</button>
-          )}
         </div>
-      </div>
-
-      {syncLines.length > 0 && (
-        <ul className="card px-5 py-3 space-y-1 text-xs font-mono">
-          {syncLines.map((l) => (
-            <li key={l.code} className={l.ok ? "text-emerald-700" : "text-red-700"}>{l.ok ? "✅" : "❌"} {l.text}</li>
-          ))}
-        </ul>
-      )}
-
-      {uploadLine && (
-        <div className={`px-4 py-3 rounded-lg text-sm ${uploadLine.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
-          {uploadLine.ok ? "✅" : "❌"} {uploadLine.text}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <KPICard label={t("otherShops.shopsSeen")} value={otherCards.filter((c) => c.transactions > 0).length} color="blue" />
-        <KPICard label={t("otherShops.inPortal")} value={otherCards.length - notInPortal} color="blue" valueClassName="text-blue-700" />
-        <KPICard label={t("otherShops.detailsSaved")} value={otherCards.length - unsaved} color="green" valueClassName="text-emerald-700" />
-        <KPICard label={t("otherShops.detailsMissing")} value={unsaved} color="yellow" valueClassName="text-amber-600" />
-        <KPICard label={t("otherShops.withReport")} value={withReport} color="purple" valueClassName="text-violet-700" />
-      </div>
-
-      {notInPortal > 0 && (
-        <p className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">ℹ️ {t("otherShops.notInPortalHint", { count: notInPortal })}</p>
-      )}
-
-      <div className="card p-5">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("otherShops.search")}
-          className="input-field text-sm mb-4 max-w-md" />
-        {error && <div className="mb-3 text-xs text-red-600">{error}</div>}
-        {loading && cards.length === 0 ? (
-          <div className="text-center text-xs text-gray-400 py-6">…</div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center text-xs text-gray-400 py-6">{t("otherShops.noShops")}</div>
-        ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {filtered.map((c) => (
-              <ShopCard key={c.fps} d={c} readOnly={readOnly} onEdit={c.own ? undefined : () => setEditing(c.fps)} />
+        {(syncLines.length > 0 || uploadLine) && (
+          <div className="w-full space-y-1 border-t border-gray-100 pt-3 text-xs">
+            {syncLines.map((l) => (
+              <div key={l.code} className={l.ok ? "text-emerald-700" : "text-red-700"}>{l.ok ? "✓" : "✕"} {l.text}</div>
             ))}
+            {uploadLine && (
+              <div className={uploadLine.ok ? "text-emerald-700" : "text-red-700"}>{uploadLine.ok ? "✓" : "✕"} {uploadLine.text}</div>
+            )}
           </div>
         )}
       </div>
+
+      {error && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {filters.map((f) => (
+            <button key={f.key} onClick={() => setFilter(f.key)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                filter === f.key ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-100 shadow-sm"
+              )}>
+              {f.label} <span className={cn("ml-1 font-mono", filter === f.key ? "text-gray-300" : "text-gray-400")}>{f.count}</span>
+            </button>
+          ))}
+        </div>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("otherShops.search")}
+          className="input-field sm:max-w-xs" />
+      </div>
+
+      {/* Shops */}
+      {loading && cards.length === 0 ? (
+        <div className="card p-10 text-center text-sm text-gray-400">…</div>
+      ) : !showOwn && shownOthers.length === 0 ? (
+        <div className="card p-10 text-center text-sm text-gray-400">{t("otherShops.noShops")}</div>
+      ) : (
+        <div className="space-y-4">
+          {showOwn && ownCard && <ShopCard d={ownCard} readOnly={readOnly} />}
+          {shownOthers.length > 0 && (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              {shownOthers.map((c) => (
+                <ShopCard key={c.fps} d={c} readOnly={readOnly} onEdit={() => setEditing(c.fps)} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {editing !== null && <ShopDialog shopFpsId={editing} onClose={() => setEditing(null)} />}
     </div>
