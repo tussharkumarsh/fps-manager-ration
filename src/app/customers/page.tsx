@@ -3,11 +3,11 @@
 import { useState, useMemo, useRef, Fragment } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { Badge, KPICard, EmptyState, MonthFilter, Pagination } from "@/components/ui";
+import { Badge, EmptyState, MonthFilter, Pagination } from "@/components/ui";
 import { DisableCustomerDialog, EditMobileDialog } from "@/components/customers/CustomerDialogs";
 import { useBeneficiaryImports } from "@/hooks/useBeneficiaryImports";
 import { usePatchCustomer } from "@/hooks/usePatchCustomer";
-import { formatNumber, formatDate, formatMonth, getCurrentMonth, getDistinctMonths, periodLabel, groupBy, lastDispatchedMonth, rationMonth } from "@/lib/utils";
+import { cn, formatNumber, formatDate, formatMonth, getCurrentMonth, getDistinctMonths, periodLabel, groupBy, lastDispatchedMonth, rationMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -283,26 +283,56 @@ export default function CustomersPage() {
     }
   };
 
+  type CardFilter = typeof cardFilter;
+  const pickFilter = (f: CardFilter) => { setCardFilter(f); setPage(0); };
+  const filterPills: { key: CardFilter; label: string; count: number; hint?: string; tone?: string }[] = [
+    { key: "all", label: t("customers.registered"), count: allCustomers.length },
+    { key: "active", label: t("customers.active"), count: activeCount },
+    { key: "disabled", label: t("customers.disabledCustomers"), count: disabledCount, tone: "text-red-600" },
+    ...(!showDealerColumn ? [
+      { key: "otherShop" as const, label: t("customers.otherShopFamilies"), count: otherShopFamilies.length, hint: t("customers.otherShopSub") },
+      {
+        key: "unlisted" as const,
+        label: t(fileMode ? "dashboard.notInFileFamilies" : "dashboard.unlistedFamilies"),
+        count: unlistedCards.length,
+        hint: t(fileMode ? "dashboard.notInFileSub" : "customers.unlistedSub"),
+        tone: "text-violet-600",
+      },
+    ] : []),
+    ...(!showDealerColumn && otherFpsCards.length > 0
+      ? [{ key: "otherFps" as const, label: t("customers.otherFpsCards"), count: otherFpsCards.length, hint: t("customers.otherFpsCardsSub") }]
+      : []),
+    ...(!showDealerColumn && !fileMode && imports.length > 0
+      ? [{ key: "notInLatest" as const, label: t("customers.notInLatestFile"), count: notInLatestCards.length, hint: t("customers.notInLatestSub"), tone: "text-amber-600" }]
+      : []),
+  ];
+  const activeHint = filterPills.find((p) => p.key === cardFilter)?.hint;
+  const coverage = activeCount > 0 ? (activeWhoTook.period / activeCount) * 100 : null;
+  const monthPct = activeCount > 0 ? (activeWhoTook.month / activeCount) * 100 : 0;
+  const colCount = showDealerColumn ? 13 : 12;
+  const importFailed = importResult.startsWith("Error") || importResult.startsWith("Import failed");
+  const items = [
+    { key: "totalWheat", label: t("transactions.wheat") },
+    { key: "totalRice", label: t("transactions.rice") },
+    { key: "totalSugar", label: t("transactions.sugar") },
+    { key: "totalJowar", label: t("transactions.jowar") },
+    { key: "totalSaree", label: t("transactions.saree") },
+  ] as const;
+
   return (
     <div className="p-6 space-y-5">
-      <div className="flex justify-between items-start">
-        <div>
-          <h1 className="text-xl font-bold">👥 {t("customers.title")}</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {t("customers.subtitle")}
-          </p>
-          {hidden.count > 0 && (
-            <p className="text-xs text-gray-400 mt-1">
-              ℹ️ {t(fileMode ? "customers.hiddenNotInFile" : "customers.hiddenNoTxn", { count: formatNumber(hidden.count) })}
-            </p>
-          )}
+      {/* Header */}
+      <div className="flex justify-between items-start flex-wrap gap-3">
+        <div className="max-w-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("customers.title")}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t("customers.subtitle")}</p>
         </div>
         {!readOnly && (
           <div className="flex gap-2">
-            <button onClick={() => setShowAdd(!showAdd)} className="btn-secondary text-xs">
+            <button onClick={() => setShowAdd(!showAdd)} className="btn-secondary">
               {showAdd ? t("common.cancel") : t("customers.addCustomer")}
             </button>
-            <label className={`btn-primary text-xs cursor-pointer ${importing ? "opacity-50" : ""}`}>
+            <label className={cn("btn-primary cursor-pointer", importing && "opacity-50 pointer-events-none")}>
               {importing ? t("customers.importing") : t("customers.importExcel")}
               <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden"
                 onChange={handleImport} disabled={importing} />
@@ -312,98 +342,18 @@ export default function CustomersPage() {
       </div>
 
       {readOnly && (
-        <div className="px-4 py-3 rounded-lg text-sm bg-amber-50 text-amber-800">
+        <div className="px-4 py-3 rounded-xl text-sm bg-amber-50 text-amber-800">
           {viewingDealer
             ? t("common.readOnlyBanner", { name: viewingDealer.displayName })
             : t("common.readOnlyCollective")}
         </div>
       )}
 
-      {/* KPIs — click a card to filter the list below; Registered (all) is the default */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        <KPICard
-          label={t("customers.registered")}
-          value={allCustomers.length}
-          color="blue" icon="👥"
-          onClick={() => { setCardFilter("all"); setPage(0); }}
-          active={cardFilter === "all"}
-        />
-        <KPICard
-          label={t("customers.active")}
-          value={activeCount}
-          color="green" icon="✅"
-          onClick={() => { setCardFilter("active"); setPage(0); }}
-          active={cardFilter === "active"}
-        />
-        <KPICard
-          label={t("customers.disabledCustomers")}
-          value={disabledCount}
-          color="red" icon="🚫"
-          onClick={() => { setCardFilter("disabled"); setPage(0); }}
-          active={cardFilter === "disabled"}
-        />
-        {!showDealerColumn && (
-          <KPICard
-            label={t("customers.otherShopFamilies")}
-            value={otherShopFamilies.length}
-            sub={t("customers.otherShopSub")}
-            color="cyan" icon="🔁"
-            onClick={() => { setCardFilter("otherShop"); setPage(0); }}
-            active={cardFilter === "otherShop"}
-          />
-        )}
-        {!showDealerColumn && (
-          <KPICard
-            label={t(fileMode ? "dashboard.notInFileFamilies" : "dashboard.unlistedFamilies")}
-            value={unlistedCards.length}
-            sub={t(fileMode ? "dashboard.notInFileSub" : "customers.unlistedSub")}
-            color="purple" icon="🆕"
-            onClick={() => { setCardFilter("unlisted"); setPage(0); }}
-            active={cardFilter === "unlisted"}
-          />
-        )}
-        {!showDealerColumn && otherFpsCards.length > 0 && (
-          <KPICard
-            label={t("customers.otherFpsCards")}
-            value={otherFpsCards.length}
-            sub={t("customers.otherFpsCardsSub")}
-            color="cyan" icon="🏪"
-            onClick={() => { setCardFilter("otherFps"); setPage(0); }}
-            active={cardFilter === "otherFps"}
-          />
-        )}
-        {!showDealerColumn && !fileMode && imports.length > 0 && (
-          <KPICard
-            label={t("customers.notInLatestFile")}
-            value={notInLatestCards.length}
-            sub={t("customers.notInLatestSub")}
-            color="red" icon="⚠️"
-            onClick={() => { setCardFilter("notInLatest"); setPage(0); }}
-            active={cardFilter === "notInLatest"}
-          />
-        )}
-        <KPICard
-          label={t("customers.tookThisMonth", { month: formatMonth(tookMonth) })}
-          value={activeWhoTook.month}
-          sub={t("customers.tookThisMonthSub", { count: formatNumber(activeCount) })}
-          color="green" icon="🛒"
-        />
-        <KPICard
-          label={t("customers.coverage")}
-          value={activeCount > 0 ? `${((activeWhoTook.period / activeCount) * 100).toFixed(1)}%` : "—"}
-          sub={`${t("customers.coverageSub")} · ${periodLabel(monthFilter, t("dashboard.allMonths"))}`}
-          color="purple" icon="📈"
-        />
-      </div>
-
-      {/* Import result */}
       {importResult && (
-        <div className={`px-4 py-3 rounded-lg text-sm ${
-          importResult.startsWith("Error") || importResult.startsWith("Import failed")
-            ? "bg-red-50 text-red-700"
-            : "bg-emerald-50 text-emerald-700"
-        }`}>
-          {importResult}
+        <div className={cn("flex items-start justify-between gap-3 px-4 py-3 rounded-xl text-sm",
+          importFailed ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700")}>
+          <span>{importFailed ? "✕" : "✓"} {importResult}</span>
+          <button onClick={() => setImportResult("")} className="opacity-60 hover:opacity-100" aria-label={t("common.cancel")}>✕</button>
         </div>
       )}
 
@@ -411,13 +361,13 @@ export default function CustomersPage() {
       {showAdd && (
         <div className="card p-4">
           <h3 className="text-sm font-semibold mb-3">{t("customers.addNewCustomer")}</h3>
-          <div className="flex gap-3 items-end">
-            <div className="flex-1">
+          <div className="flex gap-3 items-end flex-wrap">
+            <div className="flex-1 min-w-[180px]">
               <label className="text-xs font-medium text-gray-500 block mb-1">{t("customers.srcNoLabel")}</label>
               <input value={newSrc} onChange={(e) => setNewSrc(e.target.value)}
                 placeholder="272004850xxx" className="input-field" />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-[180px]">
               <label className="text-xs font-medium text-gray-500 block mb-1">{t("customers.customerNameLabel")}</label>
               <input value={newName} onChange={(e) => setNewName(e.target.value)}
                 placeholder="CUSTOMER NAME" className="input-field" />
@@ -429,7 +379,42 @@ export default function CustomersPage() {
         </div>
       )}
 
-      {/* Customer table */}
+      {/* Summary */}
+      <div className="card grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("customers.active")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
+            {formatNumber(activeCount)}
+            <span className="text-sm font-normal text-gray-400"> / {formatNumber(allCustomers.length)}</span>
+          </div>
+          <div className="mt-1 text-xs text-gray-500">
+            {disabledCount > 0 ? <span className="text-red-600">{formatNumber(disabledCount)} {t("customers.disabledCustomers").toLowerCase()}</span> : t("customers.registered")}
+          </div>
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("customers.tookThisMonth", { month: formatMonth(tookMonth) })}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
+            {formatNumber(activeWhoTook.month)}
+            <span className="text-sm font-normal text-gray-400"> / {formatNumber(activeCount)}</span>
+          </div>
+          <div className="mt-2 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${monthPct}%` }} />
+          </div>
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("customers.coverage")} · {periodLabel(monthFilter, t("dashboard.allMonths"))}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{coverage === null ? "—" : `${coverage.toFixed(1)}%`}</div>
+          <div className="mt-1 text-xs text-gray-500">{t("customers.coverageSub")}</div>
+        </div>
+      </div>
+
+      {hidden.count > 0 && (
+        <p className="text-xs text-gray-500">
+          ℹ️ {t(fileMode ? "customers.hiddenNotInFile" : "customers.hiddenNoTxn", { count: formatNumber(hidden.count) })}
+        </p>
+      )}
+
+      {/* Customer list */}
       {customers.length === 0 && cardFilter === "all" ? (
         <EmptyState
           icon="👥"
@@ -437,93 +422,100 @@ export default function CustomersPage() {
           description={t("customers.noCustomersDesc")}
         />
       ) : (
-        <div>
-          <div className="flex justify-between items-center mb-3 gap-3 flex-wrap">
-            <div className="flex items-center gap-3 flex-wrap">
+        <div className="card overflow-hidden">
+          {/* Filters */}
+          <div className="p-4 space-y-3 border-b border-gray-100">
+            <div className="flex flex-wrap gap-1.5">
+              {filterPills.map((p) => (
+                <button key={p.key} onClick={() => pickFilter(p.key)} title={p.hint}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                    cardFilter === p.key ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  )}>
+                  {p.label}
+                  <span className={cn("ml-1.5 font-mono", cardFilter === p.key ? "text-gray-300" : p.tone ?? "text-gray-400")}>
+                    {formatNumber(p.count)}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {activeHint && <p className="text-xs text-gray-500">{activeHint}</p>}
+            <div className="flex justify-between items-center gap-3 flex-wrap">
               <input
                 placeholder={t("customers.searchPlaceholder")}
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-                className="input-field w-72"
+                className="input-field sm:w-80"
               />
-              {cardFilter !== "all" && (
-                <span className="flex items-center gap-1.5 text-xs text-gray-600">
-                  {t("customers.filteredBy")}: <strong>{cardFilter === "active" ? t("customers.active") : cardFilter === "disabled" ? t("customers.disabledCustomers") : cardFilter === "unlisted" ? t(fileMode ? "dashboard.notInFileFamilies" : "dashboard.unlistedFamilies") : cardFilter === "otherFps" ? t("customers.otherFpsCards") : cardFilter === "notInLatest" ? t("customers.notInLatestFile") : t("customers.otherShopFamilies")}</strong>
-                  <button onClick={() => { setCardFilter("all"); setPage(0); }} className="text-brand-600 hover:underline">
-                    {t("common.clearFilters")}
-                  </button>
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-gray-500">{formatNumber(filtered.length)} {t("customers.records")}</span>
-              <MonthFilter value={monthFilter} onChange={(v) => { setMonthFilter(v); setPage(0); }}
-                options={monthOptions} allLabel={t("dashboard.allMonths")} />
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-gray-500">{formatNumber(filtered.length)} {t("customers.records")}</span>
+                <MonthFilter value={monthFilter} onChange={(v) => { setMonthFilter(v); setPage(0); }}
+                  options={monthOptions} allLabel={t("dashboard.allMonths")} />
+              </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
+          <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="table-head">
                   <th className="px-2 py-2.5 w-8"></th>
                   {showDealerColumn && <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.dealer")}</th>}
-                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.sNo")}</th>
                   <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.rationCardNo")}</th>
+                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.familyHead")}</th>
                   <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.scheme")}</th>
                   <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.status")}</th>
-                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.areaType")}</th>
-                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.familyHead")}</th>
                   <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.homeShop")}</th>
-                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.sourceFps")}</th>
-                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.updated")}</th>
                   <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.mobile")}</th>
                   <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.lastDispatched")}</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.txns")}</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.wheatKg")}</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.riceKg")}</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.sugarKg")}</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.sareePkts")}</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.jowarKg")}</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("transactions.amount")} (₹)</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">{t("customers.action")}</th>
+                  <th className="px-3 py-2.5 text-left whitespace-nowrap">{t("customers.rationTaken")}</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">₹</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">{t("customers.action")}</th>
                 </tr>
               </thead>
               <tbody>
-                {paged.map((c, i) => {
+                {paged.map((c) => {
                   const dealer = c as CustomerWithDealer;
                   const isOpen = expanded.has(c.srcNo);
-                  const hasMembers = (c.memberCount || 0) > 0 || (c.members?.length || 0) > 0;
                   const loaded = c.members?.length ? c.members : membersByCard[memberKey(dealer)];
                   const members = Array.isArray(loaded) ? loaded : [];
+                  const memberTotal = c.memberCount || c.members?.length || 0;
+                  const taken = items.filter((it) => c[it.key] > 0);
                   return (
                     <Fragment key={`${dealer.dealerName || ""}-${c.srcNo}`}>
                       <tr
-                        className={`border-b border-gray-100 hover:bg-blue-50/50 transition-colors ${
-                          i % 2 === 0 ? "bg-white" : "bg-gray-50/50"
-                        } ${hasMembers ? "cursor-pointer" : ""}`}
-                        onClick={() => hasMembers && toggleExpanded(dealer)}
+                        className={cn(
+                          "border-b border-gray-100 cursor-pointer transition-colors hover:bg-blue-50/40",
+                          isOpen && "bg-blue-50/40",
+                          c.disabled && "opacity-60"
+                        )}
+                        onClick={() => toggleExpanded(dealer)}
                       >
-                        <td className="px-2 py-2 text-center">
-                          {hasMembers && (
-                            <span className={`inline-block transition-transform text-gray-400 ${isOpen ? "rotate-90" : ""}`}>
-                              ▶
-                            </span>
-                          )}
+                        <td className="px-2 py-2.5 text-center">
+                          <span className={cn("inline-block text-[10px] text-gray-400 transition-transform", isOpen && "rotate-90")}>▶</span>
                         </td>
                         {showDealerColumn && (
-                          <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-600">{dealer.dealerName || "—"}</td>
+                          <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-600">{dealer.dealerName || "—"}</td>
                         )}
-                        <td className="px-3 py-2 whitespace-nowrap font-mono text-xs">{c.sNo ?? "—"}</td>
-                        <td className="px-3 py-2 whitespace-nowrap font-mono text-xs">{c.srcNo}</td>
-                        <td className="px-3 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <div className="font-mono text-xs text-gray-900">{c.srcNo}</div>
+                          {c.sNo != null && <div className="text-[11px] text-gray-400">{t("customers.sNo")} {c.sNo}</div>}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <div className="text-gray-900 font-medium">{c.name || "—"}</div>
+                          <div className="text-[11px] text-gray-400">
+                            {[c.areaType, memberTotal ? `${memberTotal} ${t("customers.members").toLowerCase()}` : ""].filter(Boolean).join(" · ") || " "}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {readOnly || c.notInMaster ? (
-                            c.scheme ? <Badge text={c.scheme} /> : <span className="text-gray-400">{t("customers.otherScheme")}</span>
+                            c.scheme ? <Badge text={c.scheme} /> : <span className="text-xs text-gray-400">{t("customers.otherScheme")}</span>
                           ) : (
                             <select
                               value={c.scheme || ""}
                               onChange={(e) => patchCustomer(c.srcNo, { scheme: e.target.value } as Partial<Customer>)}
-                              className="input-field text-xs py-1 w-24"
+                              className="input-field text-xs py-1 w-20"
                             >
                               <option value="">{t("customers.otherScheme")}</option>
                               <option value="PHH">PHH</option>
@@ -531,53 +523,45 @@ export default function CustomersPage() {
                             </select>
                           )}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-xs">
+                        <td className="px-3 py-2.5 whitespace-nowrap text-xs">
                           {c.notInMaster
                             ? <Badge text={t("customers.notInMaster")} />
                             : c.disabled
                               ? <span title={c.disabledReason || ""}><Badge text={t("customers.disabled")} variant="error" /></span>
-                              : (c.status || "—")}
+                              : <span className="text-gray-600">{c.status || "—"}</span>}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-gray-500">{c.areaType || "—"}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-gray-800">{c.name || "—"}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-xs" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-xs" onClick={(e) => e.stopPropagation()}>
                           {c.homeFps
                             ? <ShopTag fps={c.homeFps} className="text-cyan-800" />
                             : <span className="text-gray-400">{t("reports.ownShop")}</span>}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-xs" onClick={(e) => e.stopPropagation()}>
-                          {c.sourceFpsId && c.sourceFpsId !== dealerFpsId
-                            ? <ShopTag fps={c.sourceFpsId} className="text-cyan-800" />
-                            : c.sourceFpsId
-                              ? <span className="text-gray-500">{t("customers.ownFps")}</span>
-                              : <span className="text-gray-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-500">
-                          {c.portalSyncedAt ? formatDate(c.portalSyncedAt) : "—"}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-xs text-gray-600">{c.mobile || "—"}</span>
+                            <span className={cn("font-mono text-xs", c.mobile ? "text-gray-700" : "text-gray-300")}>{c.mobile || "—"}</span>
                             {!readOnly && !c.notInMaster && (
                               <button
                                 onClick={() => setMobileTarget(c)}
-                                className="text-blue-600 hover:text-blue-800 text-xs"
+                                className="rounded px-1 text-xs text-gray-400 hover:bg-gray-100 hover:text-blue-600"
                                 title={t("customers.editMobile")}
+                                aria-label={t("customers.editMobile")}
                               >
-                                ✏️
+                                ✎
                               </button>
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-gray-500">{c.lastDispatched}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{c.txnCount}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalWheat)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalRice)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalSugar)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalSaree)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalJowar)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs">{formatNumber(c.totalAmount)}</td>
-                        <td className="px-3 py-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-600">{c.lastDispatched}</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-xs">{c.txnCount}</td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-600">
+                          {taken.length === 0 ? <span className="text-gray-300">—</span> : taken.map((it, k) => (
+                            <span key={it.key}>
+                              {k > 0 && <span className="text-gray-300"> · </span>}
+                              {it.label} <b className="font-mono text-gray-800">{formatNumber(c[it.key])}</b>
+                            </span>
+                          ))}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono text-xs">{c.totalAmount ? formatNumber(c.totalAmount) : "—"}</td>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {!readOnly && c.notInMaster && !c.homeFps && (
                             <button
                               onClick={() => {
@@ -586,13 +570,13 @@ export default function CustomersPage() {
                                 setShowAdd(true);
                                 window.scrollTo({ top: 0, behavior: "smooth" });
                               }}
-                              className="text-blue-600 hover:text-blue-800 text-xs font-medium"
+                              className="rounded-full bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
                             >
                               + {t("customers.addToMaster")}
                             </button>
                           )}
                           {!readOnly && !c.notInMaster && (
-                            <div className="flex items-center justify-center gap-2">
+                            <div className="flex items-center justify-end gap-3">
                               {c.disabled ? (
                                 <button onClick={() => patchCustomer(c.srcNo, { disabled: false, disabledReason: "", disabledAt: "" })}
                                   className="text-emerald-600 hover:text-emerald-800 text-xs font-medium">
@@ -600,7 +584,7 @@ export default function CustomersPage() {
                                 </button>
                               ) : (
                                 <button onClick={() => setDisableTarget(c)}
-                                  className="text-amber-600 hover:text-amber-800 text-xs font-medium">
+                                  className="text-gray-500 hover:text-amber-700 text-xs font-medium">
                                   {t("customers.disable")}
                                 </button>
                               )}
@@ -608,26 +592,34 @@ export default function CustomersPage() {
                                 if (!confirm(`Delete ${c.name}?`)) return;
                                 const res = await apiFetch(`/api/customers?srcNo=${encodeURIComponent(c.srcNo)}`, { method: "DELETE" });
                                 if (res.ok) deleteCustomer(c.srcNo);
-                              }} className="text-red-500 hover:text-red-700 text-xs font-medium">
+                              }} className="text-gray-400 hover:text-red-600 text-xs font-medium">
                                 {t("common.delete")}
                               </button>
                             </div>
                           )}
                         </td>
                       </tr>
-                      {isOpen && hasMembers && (
-                        <tr key={`${c.srcNo}-members`} className="bg-gray-50">
-                          <td colSpan={showDealerColumn ? 21 : 20} className="px-6 py-3">
-                            {(c.approvalDate || c.approvedBy || c.portalMobile || c.sourceFpsName) && (
-                              <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600">
-                                {c.sourceFpsName && <span>{t("customers.sourceFps")}: <b>{c.sourceFpsName}</b> <span className="font-mono">({c.sourceFpsId})</span></span>}
-                                {c.approvalDate && <span>{t("customers.approvalDate")}: <b className="font-mono">{c.approvalDate}</b></span>}
-                                {c.approvedBy && <span>{t("customers.approvedBy")}: <b>{c.approvedBy}</b></span>}
-                                {c.portalMobile && <span>{t("customers.fileMobile")}: <b className="font-mono">{c.portalMobile}</b></span>}
-                              </div>
+                      {isOpen && (
+                        <tr className="bg-gray-50/70 border-b border-gray-100">
+                          <td colSpan={colCount} className="px-6 py-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                              <Detail label={t("customers.sourceFps")}>
+                                {c.sourceFpsId && c.sourceFpsId !== dealerFpsId
+                                  ? <span onClick={(e) => e.stopPropagation()}><ShopTag fps={c.sourceFpsId} className="text-cyan-800" /></span>
+                                  : c.sourceFpsId ? t("customers.ownFps") : "—"}
+                              </Detail>
+                              <Detail label={t("customers.areaType")}>{c.areaType || "—"}</Detail>
+                              <Detail label={t("customers.updated")}>{c.portalSyncedAt ? formatDate(c.portalSyncedAt) : "—"}</Detail>
+                              <Detail label={t("customers.approvalDate")}>{c.approvalDate || "—"}</Detail>
+                              <Detail label={t("customers.approvedBy")}>{c.approvedBy || "—"}</Detail>
+                              <Detail label={t("customers.fileMobile")}>{c.portalMobile || "—"}</Detail>
+                            </div>
+                            {c.disabled && c.disabledReason && (
+                              <div className="mt-3 text-xs text-red-700">{t("customers.disabled")}: {c.disabledReason}</div>
                             )}
-                            <div className="text-xs font-semibold text-gray-500 mb-2">
-                              {t("customers.familyMembers")} ({members.length || c.memberCount || 0})
+
+                            <div className="mt-4 text-xs font-semibold text-gray-500 mb-2">
+                              {t("customers.familyMembers")} ({members.length || memberTotal})
                             </div>
                             {loaded === "loading" && <div className="text-xs text-gray-400 py-2">…</div>}
                             {loaded === "error" && (
@@ -635,47 +627,45 @@ export default function CustomersPage() {
                                 {t("customers.membersLoadFailed")}
                               </button>
                             )}
+                            {!loaded && memberTotal === 0 && <div className="text-xs text-gray-400">—</div>}
                             {members.length > 0 && (
-                            <div className="overflow-x-auto rounded border border-gray-200 bg-white">
-                              <table className="w-full border-collapse text-xs">
-                                <thead>
-                                  <tr className="bg-gray-100 text-gray-600">
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">M.S. No.</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Member Name (in Eng)</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Member (in LL)</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">HoFN</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Member ID</th>
-                                    <th className="px-2 py-1.5 text-right whitespace-nowrap">Member&apos;s Age*</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">UID No.</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Mobile No.</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Relation with HoF</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Mother Name</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Father Name</th>
-                                    <th className="px-2 py-1.5 text-left whitespace-nowrap">Gender</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {members.map((m, mi) => (
-                                    <tr key={mi} className={mi % 2 === 0 ? "bg-white" : "bg-gray-50/50"}>
-                                      <td className="px-2 py-1.5 font-mono">{m.msNo}</td>
-                                      <td className="px-2 py-1.5">{m.nameEng}</td>
-                                      <td className="px-2 py-1.5">{m.nameLL || "—"}</td>
-                                      <td className="px-2 py-1.5">{m.hofn || "—"}</td>
-                                      <td className="px-2 py-1.5 font-mono">{m.memberId || "—"}</td>
-                                      <td className="px-2 py-1.5 text-right font-mono">{m.age || "—"}</td>
-                                      <td className="px-2 py-1.5 font-mono">{m.uid || "—"}</td>
-                                      <td className="px-2 py-1.5 font-mono">{m.mobile || "—"}</td>
-                                      <td className="px-2 py-1.5">
-                                        {m.relation ? <Badge text={m.relation} /> : "—"}
-                                      </td>
-                                      <td className="px-2 py-1.5">{m.motherName || "—"}</td>
-                                      <td className="px-2 py-1.5">{m.fatherName || "—"}</td>
-                                      <td className="px-2 py-1.5">{m.gender || "—"}</td>
+                              <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+                                <table className="w-full border-collapse text-xs">
+                                  <thead>
+                                    <tr className="bg-gray-50 text-gray-500">
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">#</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">Name</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">Relation</th>
+                                      <th className="px-3 py-2 text-right whitespace-nowrap">Age</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">Gender</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">UID</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">Mobile</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">Member ID</th>
+                                      <th className="px-3 py-2 text-left whitespace-nowrap">Father / Mother</th>
                                     </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                                  </thead>
+                                  <tbody>
+                                    {members.map((m, mi) => (
+                                      <tr key={mi} className="border-t border-gray-100">
+                                        <td className="px-3 py-2 font-mono text-gray-500">{m.msNo}</td>
+                                        <td className="px-3 py-2">
+                                          <div className="text-gray-900">{m.nameEng}{m.hofn && <span className="ml-1 text-gray-400">({m.hofn})</span>}</div>
+                                          {m.nameLL && <div className="text-gray-500">{m.nameLL}</div>}
+                                        </td>
+                                        <td className="px-3 py-2">{m.relation ? <Badge text={m.relation} /> : "—"}</td>
+                                        <td className="px-3 py-2 text-right font-mono">{m.age || "—"}</td>
+                                        <td className="px-3 py-2">{m.gender || "—"}</td>
+                                        <td className="px-3 py-2 font-mono">{m.uid || "—"}</td>
+                                        <td className="px-3 py-2 font-mono">{m.mobile || "—"}</td>
+                                        <td className="px-3 py-2 font-mono">{m.memberId || "—"}</td>
+                                        <td className="px-3 py-2 text-gray-600">
+                                          {[m.fatherName, m.motherName].filter(Boolean).join(" / ") || "—"}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -685,7 +675,7 @@ export default function CustomersPage() {
                 })}
                 {paged.length === 0 && (
                   <tr>
-                    <td colSpan={showDealerColumn ? 21 : 20} className="px-4 py-12 text-center text-gray-400">
+                    <td colSpan={colCount} className="px-4 py-12 text-center text-gray-400">
                       {t("customers.noRecordsFound")}
                     </td>
                   </tr>
@@ -694,12 +684,23 @@ export default function CustomersPage() {
             </table>
           </div>
 
-          <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+          <div className="px-4 pb-3">
+            <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+          </div>
         </div>
       )}
 
       {disableTarget && <DisableCustomerDialog customer={disableTarget} onClose={() => setDisableTarget(null)} />}
       {mobileTarget && <EditMobileDialog customer={mobileTarget} onClose={() => setMobileTarget(null)} />}
+    </div>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[11px] text-gray-400">{label}</div>
+      <div className="font-medium text-gray-800 break-words">{children}</div>
     </div>
   );
 }

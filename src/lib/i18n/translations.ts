@@ -216,6 +216,7 @@ const en = {
     disableReasonPlaceholder: "e.g. moved to another shop, deceased, not collecting ration",
     editMobile: "Edit Mobile Number",
     mobilePlaceholder: "Enter mobile number",
+    rationTaken: "Ration taken",
   },
   inventory: {
     title: "Inventory",
@@ -701,6 +702,7 @@ const hi: typeof en = {
     disableReasonPlaceholder: "जैसे दूसरी दुकान पर गया, मृत्यु, राशन नहीं ले रहा",
     editMobile: "मोबाइल नंबर संपादित करें",
     mobilePlaceholder: "मोबाइल नंबर दर्ज करें",
+    rationTaken: "लिया गया राशन",
   },
   inventory: {
     title: "इन्वेंटरी",
@@ -1186,6 +1188,7 @@ const mr: typeof en = {
     disableReasonPlaceholder: "उदा. दुसऱ्या दुकानात गेला, मृत्यू, रेशन घेत नाही",
     editMobile: "मोबाइल नंबर संपादित करा",
     mobilePlaceholder: "मोबाइल नंबर टाका",
+    rationTaken: "घेतलेले रेशन",
   },
   inventory: {
     title: "इन्व्हेंटरी",
