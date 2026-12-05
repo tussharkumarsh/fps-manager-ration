@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
-import { EmptyState, StockCard } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { ScmPortalCheck, type DealerScmStatus } from "@/components/inventory/ScmPortalCheck";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
-import { formatNumber, getMonthName } from "@/lib/utils";
+import { cn, formatNumber, getMonthName } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { GovStockRegisterEntry, InventoryItem, InventoryLedgerEntry, StockFigure } from "@/types";
 import { canonicalCommodity, extraGovCommodities, govStockByCommodity } from "@/lib/govStock";
@@ -352,63 +352,71 @@ export default function InventoryPage() {
   }, [aggregateMode, aggregateRows, inventoryItems, ledgerByItem, scmReceivedByCommodity, govByCommodity, extraGovStock]);
 
   const itemSummaryCards = itemSummaries.length > 0 && (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {itemSummaries.map((s) => (
-        <StockCard key={s.name} name={s.name} unit={s.unit} received={s.received}
-          distributed={s.distributed} balance={s.closing} balanceLabel={t("inventory.closing")}
-          source={s.source} opening={s.source === "allotment" ? undefined : s.opening} />
+        <StockTile key={s.name} {...s} />
       ))}
     </div>
   );
 
+  const monthLabel = `${getMonthName(parseInt(monthFilter))} ${yearFilter}`;
+  const govSynced = govEntries.length > 0;
+
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-5">
+      {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold">📦 {t("inventory.title")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("inventory.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            FPS {settings.fpsId} · {getMonthName(parseInt(monthFilter))} {yearFilter}
+            {aggregateMode ? t("inventory.allDealers") : `FPS ${viewingDealer?.fpsId ?? settings.fpsId}`} · {monthLabel}
           </p>
         </div>
-
-        <div className="flex gap-2 items-center flex-wrap">
-          <select
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
-            className="input-field w-32 text-xs"
-          >
+        <div className="flex items-center gap-2">
+          <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}
+            className="input-field w-36 text-sm" aria-label={t("transactions.month")}>
             {monthOptions.map((m) => (
-              <option key={m} value={m}>
-                {getMonthName(parseInt(m))}
-              </option>
+              <option key={m} value={m}>{getMonthName(parseInt(m))}</option>
             ))}
           </select>
-          <select
-            value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
-            className="input-field w-24 text-xs"
-          >
+          <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}
+            className="input-field w-24 text-sm" aria-label="Year">
             {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
+              <option key={y} value={y}>{y}</option>
             ))}
           </select>
         </div>
       </div>
 
-      {error && (
-        <div className="px-4 py-2 rounded-lg text-sm bg-red-50 text-red-600">{error}</div>
-      )}
+      {error && <div className="px-4 py-3 rounded-xl text-sm bg-red-50 text-red-700">{error}</div>}
 
       {aggregateMode && (
-        <div className="px-4 py-3 rounded-lg text-sm bg-amber-50 text-amber-800">
-          {t("common.readOnlyCollective")}
-        </div>
+        <div className="px-4 py-3 rounded-xl text-sm bg-amber-50 text-amber-800">{t("common.readOnlyCollective")}</div>
       )}
 
       {aggregateMode && dealerScm.length > 0 && (
         <ScmPortalCheck key={`${yearFilter}-${monthFilter}`} dealers={dealerScm} year={yearFilter} month={monthFilter} onChecked={loadLedger} />
+      )}
+
+      {/* Where the figures come from (one dealer) */}
+      {!aggregateMode && !loading && inventoryItems.length > 0 && (
+        <div className={cn(
+          "card p-4 flex flex-wrap items-center justify-between gap-3 border-l-4",
+          govSynced ? "border-l-emerald-500" : "border-l-amber-400"
+        )}>
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-gray-900">
+              {govSynced ? t("inventory.sourceGovTitle") : t("inventory.sourceOwnTitle")}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">{govSynced ? t("inventory.govSource") : t("inventory.govMissing")}</div>
+            {govError && <div className="text-xs text-red-600 mt-1">{govError}</div>}
+          </div>
+          {!readOnly && (
+            <button onClick={syncGovStock} disabled={govSyncing} className={govSynced ? "btn-secondary" : "btn-primary"}>
+              {govSyncing ? t("common.loading") : t("inventory.syncGov")}
+            </button>
+          )}
+        </div>
       )}
 
       {loading ? (
@@ -420,40 +428,34 @@ export default function InventoryPage() {
           <>
             {itemSummaryCards}
 
-            <div className="card p-5">
-              <h3 className="text-sm font-semibold mb-4">{t("inventory.monthlyStockLedger")} — {t("inventory.allDealers")}</h3>
-              <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <div className="card overflow-hidden">
+              <div className="px-5 py-4 border-b border-gray-100">
+                <h3 className="text-sm font-semibold text-gray-900">{t("inventory.monthlyStockLedger")} — {t("inventory.allDealers")}</h3>
+              </div>
+              <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr>
-                      {[t("inventory.dealer"), t("inventory.item"), t("inventory.unit"), t("inventory.opening"), t("inventory.received"), t("inventory.distributed"), t("inventory.closing")].map((h) => (
-                        <th
-                          key={h}
-                          className="table-head px-3 py-2.5 whitespace-nowrap text-right first:text-left"
-                        >
-                          {h}
-                        </th>
-                      ))}
+                      <Th left>{t("inventory.dealer")}</Th>
+                      <Th left>{t("inventory.item")}</Th>
+                      <Th>{t("inventory.opening")}</Th>
+                      <Th>{t("inventory.received")}</Th>
+                      <Th>{t("inventory.distributed")}</Th>
+                      <Th>{t("inventory.closing")}</Th>
                     </tr>
                   </thead>
                   <tbody>
-                    {aggregateRows.map((row, i) => (
-                      <tr
-                        key={`${row.fpsId}-${row.itemId}`}
-                        className={i % 2 === 0 ? "bg-white" : "bg-gray-50/50"}
-                      >
-                        <td className="px-3 py-2 font-semibold text-gray-800">{row.dealerName}</td>
-                        <td className="px-3 py-2 text-gray-700">{row.itemName}</td>
-                        <td className="px-3 py-2 text-right text-gray-500">{row.unit}</td>
-                        <td className="px-3 py-2 text-right font-mono text-gray-500">{row.source === "allotment" ? "—" : formatNumber(row.opening)}</td>
-                        <td className="px-3 py-2 text-right font-mono">
+                    {aggregateRows.map((row) => (
+                      <tr key={`${row.fpsId}-${row.itemId}`} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
+                        <td className="px-4 py-2.5 font-medium text-gray-800">{row.dealerName}</td>
+                        <td className="px-4 py-2.5"><ItemName name={row.itemName} unit={row.unit} /></td>
+                        <Num muted>{row.source === "allotment" ? "—" : formatNumber(row.opening)}</Num>
+                        <Num>
                           {formatNumber(row.received)}
                           {row.source === "allotment" && <div className="text-[10px] text-amber-700">{t("inventory.allotted")}</div>}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono">{formatNumber(row.distributed)}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold text-blue-700">
-                          {formatNumber(row.closing)}
-                        </td>
+                        </Num>
+                        <Num>{formatNumber(row.distributed)}</Num>
+                        <Closing value={row.closing} />
                       </tr>
                     ))}
                   </tbody>
@@ -468,97 +470,77 @@ export default function InventoryPage() {
         <>
           {itemSummaryCards}
 
-          <div className="card p-5">
-            <div className="flex justify-between items-start gap-3 flex-wrap mb-4">
-              <div>
-                <h3 className="text-sm font-semibold">{t("inventory.monthlyStockLedger")}</h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  {govEntries.length > 0 ? t("inventory.govSource") : t("inventory.govMissing")}
-                </p>
-              </div>
-              <button onClick={syncGovStock} disabled={govSyncing || readOnly} className="btn-secondary text-xs disabled:opacity-50 whitespace-nowrap">
-                {govSyncing ? t("common.loading") : `🔄 ${t("inventory.syncGov")}`}
-              </button>
+          <div className="card overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100">
+              <h3 className="text-sm font-semibold text-gray-900">{t("inventory.monthlyStockLedger")}</h3>
+              <p className="text-xs text-gray-500 mt-0.5">{t("inventory.ledgerSub")}</p>
             </div>
-            {govError && <div className="mb-3 px-4 py-2 rounded-lg text-sm bg-red-50 text-red-600">{govError}</div>}
-            <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
-                    {[t("inventory.item"), t("inventory.unit"), t("inventory.allotted"), t("inventory.opening"), t("inventory.received"), t("inventory.distributed"), t("inventory.closing")].map((h) => (
-                      <th
-                        key={h}
-                        className="table-head px-3 py-2.5 whitespace-nowrap text-right first:text-left"
-                      >
-                        {h}
-                      </th>
-                    ))}
+                    <Th left>{t("inventory.item")}</Th>
+                    <Th>{t("inventory.allotted")}</Th>
+                    <Th>{t("inventory.opening")}</Th>
+                    <Th>{t("inventory.received")}</Th>
+                    <Th>{t("inventory.distributed")}</Th>
+                    <Th>{t("inventory.closing")}</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {inventoryItems.map((item, i) => {
+                  {inventoryItems.map((item) => {
                     const entry = ledgerByItem.get(item.id);
                     const draft = receivedDrafts[item.id];
                     const linkedToScm = !!item.txField;
                     const f = figuresFor(item, entry);
                     return (
-                      <tr
-                        key={item.id}
-                        className={i % 2 === 0 ? "bg-white" : "bg-gray-50/50"}
-                      >
-                        <td className="px-3 py-2 font-semibold text-gray-800">
-                          {item.name}
-                          {f.fromGov && <span className="ml-1 text-[10px] text-emerald-600" title={t("inventory.govSource")}>● Gov</span>}
+                      <tr key={item.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
+                        <td className="px-4 py-2.5">
+                          <ItemName name={item.name} unit={item.unit} gov={f.fromGov} govTitle={t("inventory.govSource")} />
                         </td>
-                        <td className="px-3 py-2 text-right text-gray-500">{item.unit}</td>
-                        <td className="px-3 py-2 text-right font-mono text-gray-500">
+                        <Num muted>
                           {f.allotted ? formatNumber(f.allotted) : "—"}
                           <SchemeSplit split={f.allottedByScheme} />
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono text-gray-500">{f.fromGov ? formatNumber(f.opening) : "—"}</td>
-                        <td className="px-3 py-2 text-right">
+                        </Num>
+                        <Num muted>{f.fromGov ? formatNumber(f.opening) : "—"}</Num>
+                        <td className="px-4 py-2.5 text-right">
                           {f.fromGov ? (
-                            <span className="font-mono" title={t("inventory.govSource")}>{formatNumber(f.received)}</span>
+                            <span className="font-mono">{formatNumber(f.received)}</span>
                           ) : linkedToScm ? (
                             // Only the allotment is known until the register is saved.
-                            <span className="font-mono text-gray-400">—</span>
+                            <span className="font-mono text-gray-300">—</span>
                           ) : (
                             <input
                               type="number"
-                              className="input-field w-24 text-xs text-right"
+                              className="input-field w-24 text-xs text-right py-1"
                               value={draft ?? entry?.received ?? ""}
                               placeholder="0"
                               disabled={readOnly}
-                              onChange={(e) =>
-                                setReceivedDrafts((d) => ({ ...d, [item.id]: e.target.value }))
-                              }
+                              title={t("inventory.enterReceived")}
+                              onChange={(e) => setReceivedDrafts((d) => ({ ...d, [item.id]: e.target.value }))}
                               onBlur={() => saveReceived(item.id)}
                               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                             />
                           )}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono">{formatNumber(f.distributed)}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold text-blue-700">
-                          {formatNumber(f.closing)}
-                        </td>
+                        <Num>{formatNumber(f.distributed)}</Num>
+                        <Closing value={f.closing} />
                       </tr>
                     );
                   })}
-                  {extraGovStock.map((e, j) => (
-                    <tr key={`gov-${e.name}`} className={(inventoryItems.length + j) % 2 === 0 ? "bg-white" : "bg-gray-50/50"}>
-                      <td className="px-3 py-2 font-semibold text-gray-800">
-                        {e.name}
-                        <span className="ml-1 text-[10px] text-emerald-600" title={t("inventory.govSource")}>● Gov</span>
+                  {extraGovStock.map((e) => (
+                    <tr key={`gov-${e.name}`} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
+                      <td className="px-4 py-2.5">
+                        <ItemName name={e.name} unit={e.unit} gov govTitle={t("inventory.govSource")} />
                       </td>
-                      <td className="px-3 py-2 text-right text-gray-500">{e.unit}</td>
-                      <td className="px-3 py-2 text-right font-mono text-gray-500">
+                      <Num muted>
                         {e.allotted ? formatNumber(e.allotted) : "—"}
                         <SchemeSplit split={e.allottedByScheme} />
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-gray-500">{formatNumber(e.opening)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{formatNumber(e.received)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{formatNumber(e.issued)}</td>
-                      <td className="px-3 py-2 text-right font-mono font-bold text-blue-700">{formatNumber(e.closing)}</td>
+                      </Num>
+                      <Num muted>{formatNumber(e.opening)}</Num>
+                      <Num>{formatNumber(e.received)}</Num>
+                      <Num>{formatNumber(e.issued)}</Num>
+                      <Closing value={e.closing} />
                     </tr>
                   ))}
                 </tbody>
@@ -568,53 +550,57 @@ export default function InventoryPage() {
         </>
       )}
 
+      {/* Scheme-wise SCM data: detail most days, so folded away */}
       {!aggregateMode && (
-        <div className="card p-5">
-          <div className="flex justify-between items-start flex-wrap gap-3 mb-1">
-            <div>
-              <h3 className="text-sm font-semibold">SCM inventory summary</h3>
-              <p className="text-xs text-gray-500 mt-1 max-w-2xl">Month-wise stock from Maharashtra SCM data, scheme- and commodity-wise. The Received column in the ledger above is drawn from this data.</p>
+        <details className="card group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-gray-900">{t("inventory.scmSummaryTitle")}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{t("inventory.scmSummarySub")}</div>
             </div>
+            <span className="text-xs text-gray-400 transition-transform group-open:rotate-180">▾</span>
+          </summary>
+          <div className="px-5 pb-5">
             {!readOnly && (
-              <div className="flex gap-2">
-                <button onClick={recomputeScmSummary} disabled={scmSyncing} title="Recalculate distributed quantities from your transaction ledger for every synced month this year, without re-fetching from the SCM portal" className="btn-secondary text-xs disabled:opacity-50 whitespace-nowrap">
-                  {scmSyncing ? "Working..." : "🧮 Recalculate"}
+              <div className="flex gap-2 justify-end mb-3">
+                <button onClick={recomputeScmSummary} disabled={scmSyncing} title={t("inventory.recalculateHint")} className="btn-secondary">
+                  {scmSyncing ? t("inventory.working") : t("inventory.recalculate")}
                 </button>
-                <button onClick={syncScmStock} disabled={scmSyncing} className="btn-secondary text-xs disabled:opacity-50 whitespace-nowrap">
-                  {scmSyncing ? "Syncing..." : "🔄 Sync SCM"}
+                <button onClick={syncScmStock} disabled={scmSyncing} className="btn-secondary">
+                  {scmSyncing ? t("inventory.syncing") : t("inventory.syncScm")}
                 </button>
               </div>
             )}
-          </div>
-
-          {scmError && <div className="mt-3 px-4 py-2 rounded-lg text-sm bg-red-50 text-red-600">{scmError}</div>}
-
-          <div className="mt-4">
+            {scmError && <div className="mb-3 px-4 py-2 rounded-xl text-sm bg-red-50 text-red-700">{scmError}</div>}
             {scmLoading ? (
               <div className="text-center text-gray-400 text-sm py-6">{t("common.loading")}</div>
             ) : scmSummary.length === 0 ? (
-              <EmptyState icon="📦" title="No SCM stock data" description="Run the SCM sync to import this month’s records." />
+              <div className="rounded-xl bg-gray-50 py-8 text-center">
+                <div className="text-sm font-medium text-gray-700">{t("inventory.noScmTitle")}</div>
+                <div className="text-xs text-gray-500 mt-1">{t("inventory.noScmDesc")}</div>
+              </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-gray-200">
+              <div className="overflow-x-auto rounded-xl border border-gray-100">
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr>
-                      {['Scheme', 'Commodity', 'Opening', 'Received', 'Distributed', 'Closing'].map((h) => (
-                        <th key={h} className="table-head px-3 py-2.5 whitespace-nowrap text-right first:text-left">
-                          {h}
-                        </th>
-                      ))}
+                      <Th left>{t("inventory.scheme")}</Th>
+                      <Th left>{t("inventory.commodity")}</Th>
+                      <Th>{t("inventory.opening")}</Th>
+                      <Th>{t("inventory.received")}</Th>
+                      <Th>{t("inventory.distributed")}</Th>
+                      <Th>{t("inventory.closing")}</Th>
                     </tr>
                   </thead>
                   <tbody>
-                    {scmSummary.map((row, i) => (
-                      <tr key={`${row.scheme}-${row.commodity}`} className={i % 2 === 0 ? "bg-white" : "bg-gray-50/50"}>
-                        <td className="px-3 py-2 font-semibold text-gray-800">{row.scheme}</td>
-                        <td className="px-3 py-2 text-gray-700">{row.commodity}</td>
-                        <td className="px-3 py-2 text-right font-mono text-gray-500">{formatNumber(row.openingStock ?? 0)}</td>
-                        <td className="px-3 py-2 text-right font-mono">{formatNumber(row.receivedQty)}</td>
-                        <td className="px-3 py-2 text-right font-mono">{formatNumber(row.distributedQty)}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold text-blue-700">{formatNumber(row.closingStock)}</td>
+                    {scmSummary.map((row) => (
+                      <tr key={`${row.scheme}-${row.commodity}`} className="border-b border-gray-100 last:border-0">
+                        <td className="px-4 py-2.5 font-medium text-gray-800">{row.scheme}</td>
+                        <td className="px-4 py-2.5 text-gray-700">{row.commodity}</td>
+                        <Num muted>{formatNumber(row.openingStock ?? 0)}</Num>
+                        <Num>{formatNumber(row.receivedQty)}</Num>
+                        <Num>{formatNumber(row.distributedQty)}</Num>
+                        <Closing value={row.closingStock} />
                       </tr>
                     ))}
                   </tbody>
@@ -622,8 +608,80 @@ export default function InventoryPage() {
               </div>
             )}
           </div>
-        </div>
+        </details>
       )}
+    </div>
+  );
+}
+
+function Th({ children, left }: { children: ReactNode; left?: boolean }) {
+  return <th className={cn("table-head px-4 py-2.5 whitespace-nowrap", left ? "text-left" : "text-right")}>{children}</th>;
+}
+
+function Num({ children, muted }: { children: ReactNode; muted?: boolean }) {
+  return <td className={cn("px-4 py-2.5 text-right font-mono", muted ? "text-gray-500" : "text-gray-800")}>{children}</td>;
+}
+
+/** Closing stock: the figure that matters most; below zero means the books don't add up. */
+function Closing({ value }: { value: number }) {
+  return (
+    <td className={cn("px-4 py-2.5 text-right font-mono font-semibold", value < 0 ? "text-red-600" : "text-gray-900")}>
+      {formatNumber(value)}
+    </td>
+  );
+}
+
+function ItemName({ name, unit, gov, govTitle }: { name: string; unit: string; gov?: boolean; govTitle?: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="font-medium text-gray-900">{name}</span>
+      <span className="text-xs text-gray-400">{unit}</span>
+      {gov && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title={govTitle} />}
+    </div>
+  );
+}
+
+/**
+ * One item's month at a glance: what is in stock now (big), how much of
+ * what was available has been given out (bar), and the figures behind it.
+ */
+function StockTile({ name, unit, source, opening, received, distributed, closing }: {
+  name: string; unit: string; source: StockFigure["source"];
+  opening: number; received: number; distributed: number; closing: number;
+}) {
+  const { t } = useTranslation();
+  const showOpening = source !== "allotment";
+  const available = (showOpening ? opening : 0) + received;
+  const pct = available > 0 ? Math.min(100, Math.round((distributed / available) * 100)) : 0;
+  const inLabel = source === "allotment" ? "inventory.allotted" : source === "mixed" ? "inventory.receivedOrAllotted" : "inventory.received";
+  return (
+    <div className="card p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold text-gray-900 truncate">{name}</span>
+        <span className="text-xs text-gray-400">{unit}</span>
+      </div>
+      <div className="mt-2 text-[11px] text-gray-500">{t("inventory.inStock")}</div>
+      <div className={cn("text-2xl font-semibold font-mono", closing < 0 ? "text-red-600" : "text-gray-900")}>
+        {formatNumber(closing)}
+      </div>
+      <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+        <div className="h-full rounded-full bg-blue-500" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-1 text-[11px] text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3 text-[11px]">
+        <div>
+          <div className="text-gray-400">{t("inventory.opening")}</div>
+          <div className="font-mono text-gray-700">{showOpening ? formatNumber(opening) : "—"}</div>
+        </div>
+        <div>
+          <div className="text-gray-400 truncate">{t(inLabel)}</div>
+          <div className="font-mono text-gray-700">{formatNumber(received)}</div>
+        </div>
+        <div>
+          <div className="text-gray-400">{t("inventory.distributed")}</div>
+          <div className="font-mono text-gray-700">{formatNumber(distributed)}</div>
+        </div>
+      </div>
     </div>
   );
 }

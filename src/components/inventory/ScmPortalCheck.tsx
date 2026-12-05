@@ -70,36 +70,42 @@ export function ScmPortalCheck({
   }
 
   return (
-    <div className="card p-5">
-      <div className="flex justify-between items-start gap-3 flex-wrap mb-3">
-        <div>
-          <h3 className="text-sm font-semibold">🏛️ {t("inventory.scmCheckTitle")}</h3>
-          <p className="text-xs text-gray-500 mt-1">{t("inventory.scmCheckSub")}</p>
+    <div className="card overflow-hidden">
+      <div className="flex justify-between items-start gap-3 flex-wrap px-5 py-4 border-b border-gray-100">
+        <div className="min-w-0 max-w-3xl">
+          <h3 className="text-sm font-semibold text-gray-900">{t("inventory.scmCheckTitle")}</h3>
+          <p className="text-xs text-gray-500 mt-0.5">{t("inventory.scmCheckSub")}</p>
         </div>
-        <button onClick={check} disabled={checking !== null} className="btn-secondary text-xs disabled:opacity-50 whitespace-nowrap">
-          {checking !== null ? t("inventory.scmChecking") : `🔍 ${t("inventory.scmCheckButton")}`}
+        <button onClick={check} disabled={checking !== null} className="btn-secondary whitespace-nowrap">
+          {checking !== null ? t("inventory.scmChecking") : t("inventory.scmCheckButton")}
         </button>
       </div>
-      <ul className="space-y-1 text-xs">
+      <ul className="divide-y divide-gray-100 text-xs">
         {dealers.map((d) => {
           const r = results[d.fpsId];
           return (
-            <li key={d.fpsId} className="flex flex-wrap gap-x-2">
-              <span className="font-medium text-gray-800">{d.dealerName}</span>
-              <span className="font-mono text-gray-400">{d.fpsId}</span>
-              <span className="text-gray-500">
-                {d.scmSyncedAt ? t("inventory.scmSavedAt", { time: when(d.scmSyncedAt) }) : t("inventory.scmNeverSaved")}
-              </span>
-              {checking === d.fpsId && <span>⏳</span>}
-              {r && (r.ok && r.portalEmpty ? (
-                <span className="text-amber-700">ℹ️ {t("inventory.scmPortalEmpty")}</span>
-              ) : r.ok ? (
-                <span className="text-emerald-700">
-                  ✅ {r.changed === 0 ? t("inventory.scmUpToDate") : t("inventory.scmUpdated", { count: r.changed })}
-                </span>
-              ) : (
-                <span className="text-red-600">❌ {t("inventory.scmCheckFailed")} {r.error}</span>
-              ))}
+            <li key={d.fpsId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2.5">
+              <div className="min-w-0">
+                <span className="font-medium text-gray-900">{d.dealerName}</span>
+                <span className="ml-2 font-mono text-gray-400">{d.fpsId}</span>
+                <div className="text-gray-500">
+                  {d.scmSyncedAt ? t("inventory.scmSavedAt", { time: when(d.scmSyncedAt) }) : t("inventory.scmNeverSaved")}
+                </div>
+              </div>
+              <div className="text-right">
+                {checking === d.fpsId && <span className="text-gray-500">{t("inventory.scmChecking")}</span>}
+                {r && (r.ok && r.portalEmpty ? (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{t("inventory.scmPortalEmpty")}</span>
+                ) : r.ok ? (
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                    ✓ {r.changed === 0 ? t("inventory.scmUpToDate") : t("inventory.scmUpdated", { count: r.changed })}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700" title={r.error}>
+                    {t("inventory.scmCheckFailed")}
+                  </span>
+                ))}
+              </div>
             </li>
           );
         })}
