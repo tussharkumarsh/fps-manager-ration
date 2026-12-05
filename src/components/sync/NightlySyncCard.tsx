@@ -44,7 +44,7 @@ export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
 
   const line = (r: SyncRun, label: string) => (
     <li key={r.id} className="flex flex-wrap gap-x-2">
-      <span>{r.ok === true ? "✅" : r.ok === false ? "❌" : "⏳"}</span>
+      <span className={r.ok === true ? "text-emerald-600" : r.ok === false ? "text-red-600" : "text-gray-400"}>{r.ok === true ? "✓" : r.ok === false ? "✕" : "…"}</span>
       <span className="font-medium text-gray-800">{label} · {getMonthName(Number(r.month))} {r.year}</span>
       <span className="text-gray-400">{when(r.startedAt)}</span>
       <span className={r.ok === false ? "text-red-600" : "text-gray-600"}>
@@ -54,9 +54,9 @@ export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
   );
 
   return (
-    <div className="card p-5 max-w-5xl">
-      <h3 className="text-sm font-semibold">🌙 {t("sync.nightlyTitle")}</h3>
-      <p className="text-xs text-gray-400 mt-0.5 mb-3">{t("sync.nightlySub")}</p>
+    <div className="card p-5">
+      <h3 className="text-sm font-semibold text-gray-900">{t("sync.nightlyTitle")}</h3>
+      <p className="text-xs text-gray-500 mt-0.5 mb-3 max-w-3xl">{t("sync.nightlySub")}</p>
       {runs === null ? (
         <div className="text-xs text-gray-400">…</div>
       ) : lastNight.length === 0 ? (
@@ -69,7 +69,7 @@ export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
           {history.length > 0 && (
             <details className="mt-1 text-xs">
               <summary className="cursor-pointer select-none font-medium text-gray-800">
-                {historyFailed === 0 ? "✅" : "⚠️"} {t("sync.nightlyHistory", { count: history.length })}
+                <span className={historyFailed === 0 ? "text-emerald-600" : "text-amber-600"}>{historyFailed === 0 ? "✓" : "!"}</span> {t("sync.nightlyHistory", { count: history.length })}
                 {historyFailed > 0 && <span className="text-red-600"> · {t("sync.nightlyHistoryFailed", { count: historyFailed })}</span>}
               </summary>
               <ul className="mt-1 space-y-1 pl-4">{history.map((r) => line(r, t("sync.nightlyScm")))}</ul>

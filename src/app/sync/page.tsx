@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { Badge, DataTable } from "@/components/ui";
@@ -14,6 +14,9 @@ import type { DayComparison } from "@/app/api/transactions/verify/route";
 import type { SyncLog, ScmSyncLog } from "@/types";
 import { MonthYearFields } from "@/components/sync/MonthYearFields";
 import { NightlySyncCard } from "@/components/sync/NightlySyncCard";
+
+/** The portal could not be reached (network/TLS failure, timeout or a 5xx). */
+const PORTAL_DOWN = /failed to reach epos|fetch failed|timeout|timed out|status 5\d\d/i;
 
 /** Table columns for the daily check: cards, then every commodity seen on either side. */
 function verifyColumns(days: DayComparison[]): string[] {
@@ -49,7 +52,6 @@ export default function SyncPage() {
   const [monthYear, setMonthYear] = useState({ month: settings.month, year: settings.year });
   const [scmStatus, setScmStatus] = useState<"idle" | "fetching" | "success" | "error">("idle");
   const [scmMessage, setScmMessage] = useState("");
-  const [scmMonthYear, setScmMonthYear] = useState({ month: settings.month, year: settings.year });
   const autoLoad = useAutoLoadMonth(settings.month, settings.year);
   // Commodity columns the portal showed that have no dedicated field — their
   // quantities are saved (extraItems) but the dealer should know they exist.
@@ -250,8 +252,8 @@ export default function SyncPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          year: scmMonthYear.year,
-          month: scmMonthYear.month,
+          year: monthYear.year,
+          month: monthYear.month,
         }),
       });
 
@@ -261,14 +263,18 @@ export default function SyncPage() {
         throw new Error(data.error || "Failed to fetch SCM inventory");
       }
 
+      const warnings: string[] = Array.isArray(data.warnings) ? data.warnings : [];
       setScmStatus("success");
-      setScmMessage(`SCM allotment synced for ${getMonthName(Number(scmMonthYear.month))} ${scmMonthYear.year}: ${data.allotmentRows ?? 0} allotment row(s) saved as received stock.${Array.isArray(data.warnings) && data.warnings.length ? ` ⚠️ ${data.warnings.length} request(s) skipped (earlier data kept): ${data.warnings.join("; ")}` : ""}`);
-      updateSettings(scmMonthYear);
+      setScmMessage(
+        t("sync.scmSynced", { month: monthLabel, rows: data.allotmentRows ?? 0 }) +
+          (warnings.length ? ` ${t("sync.scmSkipped", { count: warnings.length })}` : "")
+      );
+      updateSettings(monthYear);
 
       addScmSyncLog({
         timestamp: new Date().toISOString(),
-        month: scmMonthYear.month,
-        year: scmMonthYear.year,
+        month: monthYear.month,
+        year: monthYear.year,
         allotmentRows: data.allotmentRows ?? 0,
         status: "success",
         message: `Synced ${data.allotmentRows ?? 0} allotment row(s)`,
@@ -280,8 +286,8 @@ export default function SyncPage() {
 
       addScmSyncLog({
         timestamp: new Date().toISOString(),
-        month: scmMonthYear.month,
-        year: scmMonthYear.year,
+        month: monthYear.month,
+        year: monthYear.year,
         allotmentRows: 0,
         status: "error",
         message: errMsg,
@@ -289,356 +295,327 @@ export default function SyncPage() {
     }
   };
 
+  const monthLabel = `${getMonthName(Number(monthYear.month))} ${monthYear.year}`;
+  /** A portal that can't be reached gets a plain message; the raw error stays on hover. */
+  const friendly = (msg: string) => (PORTAL_DOWN.test(msg) ? t("sync.portalDown") : msg);
+  const busy = status === "fetching" || backfillRunning || scmStatus === "fetching";
+  const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" });
+
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-5 max-w-5xl">
+      {/* Header */}
       <div>
-        <h1 className="text-xl font-bold">🔄 {t("sync.title")}</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {t("sync.subtitle")}
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("sync.title")}</h1>
+        <p className="text-sm text-gray-500 mt-1">{t("sync.subtitle")}</p>
       </div>
 
       {readOnly && (
-        <div className="px-4 py-3 rounded-lg text-sm bg-amber-50 text-amber-800 max-w-2xl">
+        <div className="px-4 py-3 rounded-xl text-sm bg-amber-50 text-amber-800">
           {viewingDealer
             ? t("sync.readOnlyAdmin", { name: viewingDealer.displayName })
             : t("sync.readOnlyCollective")}
         </div>
       )}
 
+      {/* What is saved now */}
+      <div className="card grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("sync.transactionsLoaded")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{transactions.length.toLocaleString("en-IN")}</div>
+          <div className="mt-1 text-xs text-gray-500">
+            {t("sync.uniqueDates")}: {new Set(transactions.map((tx) => tx.date.split(" ")[0])).size}
+          </div>
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("sync.serverStatus")} {getMonthName(Number(settings.month))} {settings.year}</div>
+          <div className="mt-2">
+            {autoLoad.loading && <span className="text-xs text-gray-400">{t("sync.checkingStorage")}</span>}
+            {!autoLoad.loading && autoLoad.source === "sheet_cache" && <Badge text={t("sync.loadedFromDb")} variant="success" />}
+            {!autoLoad.loading && autoLoad.source === "gov_api" && autoLoad.lockStatus === "live" && (
+              <Badge text={t("sync.liveResynced")} variant="info" />
+            )}
+            {!autoLoad.loading && autoLoad.source === "gov_api" && autoLoad.lockStatus === "synced_locked" && (
+              <Badge text={t("sync.fetchedAndSavedShort")} variant="success" />
+            )}
+            {!autoLoad.loading && autoLoad.error && (
+              <span className="text-xs text-red-600" title={autoLoad.error}>{friendly(autoLoad.error)}</span>
+            )}
+          </div>
+          {syncLogs[0] && <div className="mt-2 text-xs text-gray-400">{t("sync.lastUpdated", { time: stamp(syncLogs[0].timestamp) })}</div>}
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-gray-500">{t("sync.scmTitle")}</div>
+          {scmSyncLogs[0] ? (
+            <>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-2xl font-semibold font-mono text-gray-900">{scmSyncLogs[0].allotmentRows ?? 0}</span>
+                <span className="text-xs text-gray-500">{t("sync.scmRows")}</span>
+              </div>
+              <div className="mt-1 text-xs text-gray-400">
+                {getMonthName(Number(scmSyncLogs[0].month))} {scmSyncLogs[0].year} · {stamp(scmSyncLogs[0].timestamp)}
+                {scmSyncLogs[0].status !== "success" && <span className="ml-1 text-red-600">· {scmSyncLogs[0].status}</span>}
+              </div>
+            </>
+          ) : (
+            <div className="mt-2 text-xs text-gray-400">{t("sync.noScmSync")}</div>
+          )}
+        </div>
+      </div>
+
       <NightlySyncCard viewFpsId={viewingDealer?.fpsId} />
 
-      {/* Fetch Form + SCM Inventory Sync side by side */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl">
-      <div className="card p-6">
-        <h3 className="text-base font-semibold mb-4">{t("sync.fetchTransactions")}</h3>
-
-        {/* API Info */}
-        <div className="bg-gray-50 rounded-lg p-4 mb-5 font-mono text-xs space-y-1">
-          <div className="text-gray-500">POST</div>
-          <div className="text-gray-900 font-medium break-all">
-            https://epos.mahafood.gov.in/Epos_Spring/fps/fpstransactionwitoutcatptcha
+      {/* Fetch from the portals */}
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-end justify-between gap-4 px-5 py-4 border-b border-gray-100">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-gray-900">{t("sync.portalCardTitle")}</h3>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {t("sync.portalCardSub", { fps: fpsId, dist: distCode })}
+            </p>
           </div>
-          <div className="text-gray-500 mt-2">JSON payload (fps_id is fixed to your login)</div>
-          <div className="text-gray-700">
-            {`{"fps_id":"${fpsId}","month":"${monthYear.month}","year":"${monthYear.year}"}`}
+          <div className="grid grid-cols-2 gap-3 w-full sm:w-72">
+            <MonthYearFields value={monthYear} onChange={setMonthYear} monthLabel={t("sync.month")} yearLabel={t("sync.year")} />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 mb-5">
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">
-              {t("sync.districtCodeLabel")} <span className="font-normal text-gray-400">{t("sync.fromLogin")}</span>
-            </label>
-            <input value={distCode} readOnly disabled
-              className="input-field bg-gray-100 text-gray-500 cursor-not-allowed" />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">
-              {t("sync.fpsIdLabel")} <span className="font-normal text-gray-400">{t("sync.fromLogin")}</span>
-            </label>
-            <input value={fpsId} readOnly disabled
-              className="input-field bg-gray-100 text-gray-500 cursor-not-allowed" />
-          </div>
-          <MonthYearFields value={monthYear} onChange={setMonthYear} monthLabel={t("sync.month")} yearLabel={t("sync.year")} />
-        </div>
-
-        <button onClick={handleFetch} disabled={status === "fetching" || readOnly} className="btn-primary disabled:opacity-50">
-          {status === "fetching" ? (
-            <span className="flex items-center gap-2">
-              <span className="animate-spin">⏳</span> {t("sync.fetching")}
-            </span>
-          ) : (
-            `🔄 ${t("sync.fetchAndParse")}`
-          )}
-        </button>
-
-        {/* Status message */}
-        {message && (
-          <div className={`mt-4 px-4 py-3 rounded-lg text-sm ${status === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-            }`}>
-            {status === "success" ? "✅" : "❌"} {message}
-          </div>
-        )}
-
-        {unknownColumns.length > 0 && (
-          <div className="mt-4 px-4 py-3 rounded-lg text-sm bg-amber-50 text-amber-800">
-            ⚠️ {t("sync.unknownColumns", { cols: unknownColumns.join(", ") })}
-          </div>
-        )}
-
-        <div className="mt-6 pt-5 border-t border-gray-100">
-          <h4 className="text-sm font-semibold mb-1">{t("sync.backfillTitle")}</h4>
-          <p className="text-xs text-gray-500 mb-3">{t("sync.backfillHint")}</p>
-          <button
-            onClick={handleBackfill}
-            disabled={backfillRunning || status === "fetching" || readOnly}
-            className="btn-primary disabled:opacity-50"
+        <div className="divide-y divide-gray-100">
+          {/* 1. This month's transactions */}
+          <ActionRow
+            title={t("sync.fetchTxnTitle", { month: monthLabel })}
+            hint={t("sync.fetchTxnHint")}
+            button={
+              !readOnly && (
+                <button onClick={handleFetch} disabled={busy} className="btn-primary">
+                  {status === "fetching" ? t("sync.fetching") : t("sync.fetchButton")}
+                </button>
+              )
+            }
           >
-            {backfillRunning ? (
-              <span className="flex items-center gap-2">
-                <span className="animate-spin">⏳</span> {t("sync.fetching")}
-              </span>
-            ) : (
-              `📅 ${t("sync.backfillButton")} (${monthYear.year})`
+            {message && (
+              <Result ok={status === "success"} title={status === "success" ? undefined : message}>
+                {status === "success" ? message : friendly(message)}
+              </Result>
             )}
-          </button>
-          {backfillSummary && <div className="mt-3 text-sm text-gray-700">{backfillSummary}</div>}
-          {backfillLines.length > 0 && (
-            <ul className="mt-2 space-y-1 text-xs font-mono">
-              {backfillLines.map((line) => (
-                <li
-                  key={line.month}
-                  className={
-                    line.kind === "ok" ? "text-emerald-700" : line.kind === "failed" ? "text-red-700" : "text-gray-500"
-                  }
-                >
-                  {line.kind === "ok" ? "✅" : line.kind === "failed" ? "❌" : "⏭️"} {line.text}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      <div className="card p-6">
-        <h3 className="text-base font-semibold mb-4">📦 SCM Inventory Sync</h3>
-
-        <div className="bg-gray-50 rounded-lg p-4 mb-5 font-mono text-xs space-y-1">
-          <div className="text-gray-500">POST</div>
-          <div className="text-gray-900 font-medium break-all">
-            https://scm.mahafood.gov.in/scm_spring/api/KeyRegister/get_fps_keyreg_allot
-          </div>
-          <div className="text-gray-500 mt-2">District Wise Shop Allotment — every commodity × type (Regular, Extra, Port, Advance, Adhoc, Extra %)</div>
-          <div className="text-gray-700">
-            dist_code={distCode} · afso_code={(session?.fpsId || "").slice(0, 7) || "—"} · month={scmMonthYear.month} · year={scmMonthYear.year}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 mb-5">
-          <MonthYearFields value={scmMonthYear} onChange={setScmMonthYear} monthLabel="Month" yearLabel="Year" />
-        </div>
-
-        <button onClick={handleScmInventoryFetch} disabled={scmStatus === "fetching" || readOnly} className="btn-primary disabled:opacity-50">
-          {scmStatus === "fetching" ? (
-            <span className="flex items-center gap-2">
-              <span className="animate-spin">⏳</span> Fetching SCM inventory...
-            </span>
-          ) : (
-            "🔄 Fetch SCM Inventory"
-          )}
-        </button>
-
-        {scmMessage && (
-          <div className={`mt-4 px-4 py-3 rounded-lg text-sm ${scmStatus === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-            }`}>
-            {scmStatus === "success" ? "✅" : "❌"} {scmMessage}
-          </div>
-        )}
-      </div>
-      </div>
-
-      {/* Day-by-day check of stored sales against the portal's own daily totals */}
-      <div className="card p-6 max-w-5xl">
-        <h3 className="text-base font-semibold mb-1">🔍 {t("sync.verifyTitle")}</h3>
-        <p className="text-xs text-gray-500 mb-4">{t("sync.verifyHint")}</p>
-        <button onClick={handleVerify} disabled={!canVerify || verifyRunning} className="btn-primary disabled:opacity-50">
-          {verifyRunning ? (
-            <span className="flex items-center gap-2">
-              <span className="animate-spin">⏳</span> {t("sync.fetching")}
-            </span>
-          ) : (
-            `${t("sync.verifyButton")} (${getMonthName(Number(monthYear.month))} ${monthYear.year})`
-          )}
-        </button>
-        {!canVerify && <p className="mt-2 text-xs text-gray-500">{t("sync.verifySelectDealer")}</p>}
-        {verifyError && <div className="mt-4 px-4 py-3 rounded-lg text-sm bg-red-50 text-red-700">❌ {verifyError}</div>}
-
-        {verifyResult && (
-          <div className="mt-4">
-            <div
-              className={`px-4 py-3 rounded-lg text-sm ${
-                verifyResult.matched === verifyResult.total ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
-              }`}
-            >
-              {verifyResult.label}:{" "}
-              {verifyResult.total > 0 && verifyResult.matched === verifyResult.total
-                ? `✅ ${t("sync.verifyAllOk")} `
-                : "⚠️ "}
-              {t("sync.verifyResult", { matched: verifyResult.matched, total: verifyResult.total })}
-            </div>
-            {verifyResult.days.length > 0 && (
-              <div className="mt-3 overflow-x-auto rounded-lg border border-gray-200 max-h-96 overflow-y-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr>
-                      <th className="table-head px-3 py-2 text-left">{t("sync.verifyDate")}</th>
-                      <th className="table-head px-3 py-2 text-left"></th>
-                      {verifyColumns(verifyResult.days).map((c) => (
-                        <th key={c} className="table-head px-3 py-2 text-right whitespace-nowrap">
-                          {c === "cards" ? t("sync.verifyCards") : c}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {verifyResult.days.map((d) => (
-                      <tr key={d.date} className={d.ok ? "bg-white" : "bg-red-50/60"}>
-                        <td className="px-3 py-1.5 font-mono whitespace-nowrap">
-                          {d.ok ? "✅" : "❌"} {d.date}
-                        </td>
-                        <td className="px-3 py-1.5 text-gray-500 whitespace-nowrap">
-                          {t("sync.verifyPortal")}
-                          <br />
-                          {t("sync.verifyOurs")}
-                        </td>
-                        {verifyColumns(verifyResult.days).map((c) => {
-                          const value = (side: DayComparison["gov"]) =>
-                            side ? (c === "cards" ? side.cards : side.qty[c] ?? 0) : 0;
-                          return (
-                            <td
-                              key={c}
-                              className={`px-3 py-1.5 text-right font-mono ${d.diffs.includes(c) ? "text-red-700 font-bold" : ""}`}
-                            >
-                              {value(d.gov)}
-                              <br />
-                              {value(d.ours)}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {unknownColumns.length > 0 && (
+              <div className="mt-2 px-3 py-2 rounded-lg text-xs bg-amber-50 text-amber-800">
+                {t("sync.unknownColumns", { cols: unknownColumns.join(", ") })}
               </div>
             )}
-          </div>
-        )}
-      </div>
+          </ActionRow>
 
-      {/* Current data info — transaction sync and SCM inventory sync tracked separately */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl">
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold mb-2">{t("sync.currentData")}</h3>
-          <div className="text-sm text-gray-600 space-y-1">
-            <div>{t("sync.transactionsLoaded")}: <strong className="font-mono">{transactions.length}</strong></div>
-            <div>{t("sync.uniqueDates")}: <strong className="font-mono">{new Set(transactions.map((t) => t.date.split(" ")[0])).size}</strong></div>
-            <div className="flex items-center gap-2 pt-1">
-              <span>{t("sync.serverStatus")} {getMonthName(Number(settings.month))} {settings.year}:</span>
-              {autoLoad.loading && <span className="text-xs text-gray-400">{t("sync.checkingStorage")}</span>}
-              {!autoLoad.loading && autoLoad.source === "sheet_cache" && (
-                <Badge text={t("sync.loadedFromDb")} variant="success" />
-              )}
-              {!autoLoad.loading && autoLoad.source === "gov_api" && autoLoad.lockStatus === "live" && (
-                <Badge text={t("sync.liveResynced")} variant="info" />
-              )}
-              {!autoLoad.loading && autoLoad.source === "gov_api" && autoLoad.lockStatus === "synced_locked" && (
-                <Badge text={t("sync.fetchedAndSavedShort")} variant="success" />
-              )}
-              {!autoLoad.loading && autoLoad.error && (
-                <Badge text={`Error: ${autoLoad.error}`} variant="error" />
-              )}
-            </div>
-            {syncLogs[0] && (
-              <div className="text-xs text-gray-400 pt-1">
-                Last updated: {new Date(syncLogs[0].timestamp).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
-              </div>
+          {/* 2. Every month of the year not yet synced */}
+          <ActionRow
+            title={t("sync.backfillTitle")}
+            hint={t("sync.backfillHint")}
+            button={
+              !readOnly && (
+                <button onClick={handleBackfill} disabled={busy} className="btn-secondary">
+                  {backfillRunning ? t("sync.fetching") : `${t("sync.backfillButton")} (${monthYear.year})`}
+                </button>
+              )
+            }
+          >
+            {backfillSummary && <div className="mt-2 text-sm text-gray-700">{backfillSummary}</div>}
+            {backfillLines.length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs">
+                {backfillLines.map((line) => (
+                  <li
+                    key={line.month}
+                    title={line.kind === "failed" ? line.text : undefined}
+                    className={line.kind === "ok" ? "text-emerald-700" : line.kind === "failed" ? "text-red-700" : "text-gray-500"}
+                  >
+                    {line.kind === "ok" ? "✓" : line.kind === "failed" ? "✕" : "–"}{" "}
+                    {line.kind === "failed" && PORTAL_DOWN.test(line.text)
+                      ? `${getMonthName(Number(line.month))} ${monthYear.year}: ${t("sync.portalDown")}`
+                      : line.text}
+                  </li>
+                ))}
+              </ul>
             )}
-            {transactions.length > 0 && (
-              <button onClick={() => {
-                if (confirm("Clear all transactions? This cannot be undone.")) {
-                  useStore.getState().clearTransactions();
-                }
-              }} className="text-xs text-red-500 hover:text-red-700 font-medium mt-2">
-                {t("sync.clearAllTransactions")}
+          </ActionRow>
+
+          {/* 3. SCM allotment of the month */}
+          <ActionRow
+            title={t("sync.scmFetchTitle", { month: monthLabel })}
+            hint={t("sync.scmHint")}
+            button={
+              !readOnly && (
+                <button onClick={handleScmInventoryFetch} disabled={busy} className="btn-secondary">
+                  {scmStatus === "fetching" ? t("sync.fetching") : t("sync.scmButton")}
+                </button>
+              )
+            }
+          >
+            {scmMessage && (
+              <Result ok={scmStatus === "success"} title={scmStatus === "success" ? undefined : scmMessage}>
+                {scmStatus === "success" ? scmMessage : friendly(scmMessage)}
+              </Result>
+            )}
+          </ActionRow>
+
+          {/* 4. Day-by-day check of stored sales against the portal's own daily totals */}
+          <ActionRow
+            title={t("sync.verifyTitle")}
+            hint={canVerify ? t("sync.verifyHint") : t("sync.verifySelectDealer")}
+            button={
+              <button onClick={handleVerify} disabled={!canVerify || verifyRunning} className="btn-secondary">
+                {verifyRunning ? t("sync.fetching") : `${t("sync.verifyButton")} (${monthLabel})`}
               </button>
-            )}
-          </div>
-        </div>
-
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold mb-2">📦 SCM Inventory Data</h3>
-          <div className="text-sm text-gray-600 space-y-1">
-            {scmSyncLogs[0] ? (
-              <>
-                <div>Allotment rows synced: <strong className="font-mono">{scmSyncLogs[0].allotmentRows ?? 0}</strong></div>
-                <div className="flex items-center gap-2 pt-1">
-                  <span>Last sync ({getMonthName(Number(scmSyncLogs[0].month))} {scmSyncLogs[0].year}):</span>
-                  <Badge text={scmSyncLogs[0].status} variant={scmSyncLogs[0].status} />
+            }
+          >
+            {verifyError && <Result ok={false} title={verifyError}>{friendly(verifyError)}</Result>}
+            {verifyResult && (
+              <div className="mt-3">
+                <div
+                  className={`px-3 py-2 rounded-lg text-sm ${
+                    verifyResult.total > 0 && verifyResult.matched === verifyResult.total
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {verifyResult.label}:{" "}
+                  {verifyResult.total > 0 && verifyResult.matched === verifyResult.total ? `✓ ${t("sync.verifyAllOk")} ` : ""}
+                  {t("sync.verifyResult", { matched: verifyResult.matched, total: verifyResult.total })}
                 </div>
-                <div className="text-xs text-gray-400 pt-1">
-                  Last updated: {new Date(scmSyncLogs[0].timestamp).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
-                </div>
-              </>
-            ) : (
-              <div className="text-xs text-gray-400">No SCM inventory sync yet.</div>
+                {verifyResult.days.length > 0 && (
+                  <div className="mt-3 overflow-x-auto rounded-xl border border-gray-100 max-h-96 overflow-y-auto">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr>
+                          <th className="table-head sticky top-0 px-3 py-2 text-left">{t("sync.verifyDate")}</th>
+                          <th className="table-head sticky top-0 px-3 py-2 text-left"></th>
+                          {verifyColumns(verifyResult.days).map((c) => (
+                            <th key={c} className="table-head sticky top-0 px-3 py-2 text-right whitespace-nowrap">
+                              {c === "cards" ? t("sync.verifyCards") : c}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {verifyResult.days.map((d) => (
+                          <tr key={d.date} className={`border-t border-gray-100 ${d.ok ? "" : "bg-red-50/60"}`}>
+                            <td className="px-3 py-1.5 font-mono whitespace-nowrap">
+                              <span className={d.ok ? "text-emerald-600" : "text-red-600"}>{d.ok ? "✓" : "✕"}</span> {d.date}
+                            </td>
+                            <td className="px-3 py-1.5 text-gray-500 whitespace-nowrap">
+                              {t("sync.verifyPortal")}
+                              <br />
+                              {t("sync.verifyOurs")}
+                            </td>
+                            {verifyColumns(verifyResult.days).map((c) => {
+                              const value = (side: DayComparison["gov"]) =>
+                                side ? (c === "cards" ? side.cards : side.qty[c] ?? 0) : 0;
+                              return (
+                                <td
+                                  key={c}
+                                  className={`px-3 py-1.5 text-right font-mono ${d.diffs.includes(c) ? "text-red-700 font-bold" : ""}`}
+                                >
+                                  {value(d.gov)}
+                                  <br />
+                                  {value(d.ours)}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             )}
-          </div>
+          </ActionRow>
         </div>
       </div>
 
-      {/* Sync Logs */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl">
-        {syncLogs.length > 0 && (
-          <div className="card p-5">
-            <h3 className="text-sm font-semibold mb-3">{t("sync.syncHistory")}</h3>
-            <DataTable<SyncLog>
-              columns={[
-                {
-                  key: "timestamp", label: "Time", mono: true,
-                  render: (v) => new Date(String(v)).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })
-                },
-                {
-                  key: "month", label: t("sync.month"),
-                  render: (v, row) => `${getMonthName(Number(v))} ${row.year}`
-                },
-                { key: "transactionCount", label: "Records", align: "right", mono: true },
-                {
-                  key: "status", label: t("customers.status"),
-                  render: (v) => <Badge text={String(v)} variant={String(v)} />
-                },
-                {
-                  key: "message", label: "Details",
-                  render: (v) => <span className="text-xs text-gray-500">{String(v)}</span>
-                },
-              ]}
-              data={syncLogs}
-              maxHeight={300}
-              searchable={false}
-            />
-          </div>
-        )}
+      {/* History: detail, folded away */}
+      {(syncLogs.length > 0 || scmSyncLogs.length > 0 || transactions.length > 0) && (
+        <details className="card group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+            <div>
+              <div className="text-sm font-semibold text-gray-900">{t("sync.syncHistory")}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{t("sync.historySub")}</div>
+            </div>
+            <span className="text-xs text-gray-400 transition-transform group-open:rotate-180">▾</span>
+          </summary>
+          <div className="px-5 pb-5 space-y-5">
+            {syncLogs.length > 0 && (
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t("sync.nightlyTransactions")}</h4>
+                <DataTable<SyncLog>
+                  columns={[
+                    { key: "timestamp", label: t("sync.time"), mono: true, render: (v) => stamp(String(v)) },
+                    { key: "month", label: t("sync.month"), render: (v, row) => `${getMonthName(Number(v))} ${row.year}` },
+                    { key: "transactionCount", label: t("sync.records"), align: "right", mono: true },
+                    { key: "status", label: t("customers.status"), render: (v) => <Badge text={String(v)} variant={String(v)} /> },
+                    { key: "message", label: t("sync.details"),
+                      render: (v) => <span className="text-xs text-gray-500" title={String(v)}>{friendly(String(v))}</span> },
+                  ]}
+                  data={syncLogs}
+                  maxHeight={300}
+                  searchable={false}
+                />
+              </div>
+            )}
 
-        {scmSyncLogs.length > 0 && (
-          <div className="card p-5">
-            <h3 className="text-sm font-semibold mb-3">SCM Inventory Sync History</h3>
-            <DataTable<ScmSyncLog>
-              columns={[
-                {
-                  key: "timestamp", label: "Time", mono: true,
-                  render: (v) => new Date(String(v)).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })
-                },
-                {
-                  key: "month", label: t("sync.month"),
-                  render: (v, row) => `${getMonthName(Number(v))} ${row.year}`
-                },
-                { key: "allotmentRows", label: "Allotment rows", align: "right", mono: true, render: (v) => String(v ?? 0) },
-                {
-                  key: "status", label: t("customers.status"),
-                  render: (v) => <Badge text={String(v)} variant={String(v)} />
-                },
-                {
-                  key: "message", label: "Details",
-                  render: (v) => <span className="text-xs text-gray-500">{String(v)}</span>
-                },
-              ]}
-              data={scmSyncLogs}
-              maxHeight={300}
-              searchable={false}
-            />
+            {scmSyncLogs.length > 0 && (
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t("sync.scmTitle")}</h4>
+                <DataTable<ScmSyncLog>
+                  columns={[
+                    { key: "timestamp", label: t("sync.time"), mono: true, render: (v) => stamp(String(v)) },
+                    { key: "month", label: t("sync.month"), render: (v, row) => `${getMonthName(Number(v))} ${row.year}` },
+                    { key: "allotmentRows", label: t("sync.scmRows"), align: "right", mono: true, render: (v) => String(v ?? 0) },
+                    { key: "status", label: t("customers.status"), render: (v) => <Badge text={String(v)} variant={String(v)} /> },
+                    { key: "message", label: t("sync.details"),
+                      render: (v) => <span className="text-xs text-gray-500" title={String(v)}>{friendly(String(v))}</span> },
+                  ]}
+                  data={scmSyncLogs}
+                  maxHeight={300}
+                  searchable={false}
+                />
+              </div>
+            )}
+
+            {transactions.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-100 px-4 py-3">
+                <span className="text-xs text-gray-600">{t("sync.clearHint")}</span>
+                <button onClick={() => {
+                  if (confirm(t("sync.clearConfirm"))) {
+                    useStore.getState().clearTransactions();
+                  }
+                }} className="text-xs font-medium text-red-600 hover:text-red-700">
+                  {t("sync.clearAllTransactions")}
+                </button>
+              </div>
+            )}
           </div>
-        )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** One thing the dealer can fetch or check: what it is on the left, its button on the right, its result below. */
+function ActionRow({ title, hint, button, children }: { title: string; hint: string; button: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <div className="text-sm font-medium text-gray-900">{title}</div>
+          <div className="text-xs text-gray-500 mt-0.5">{hint}</div>
+        </div>
+        {button}
       </div>
+      {children}
+    </div>
+  );
+}
+
+function Result({ ok, title, children }: { ok: boolean; title?: string; children: ReactNode }) {
+  return (
+    <div title={title} className={`mt-3 px-3 py-2 rounded-lg text-sm ${ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+      {ok ? "✓" : "✕"} {children}
     </div>
   );
 }
