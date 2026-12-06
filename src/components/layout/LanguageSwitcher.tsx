@@ -8,7 +8,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
   const { language, setLanguage } = useTranslation();
 
   return (
-    <div className={cn("flex gap-0.5 bg-apple-fill rounded-lg p-0.5", compact && "justify-center")}>
+    <div className={cn("flex gap-0.5 bg-apple-fill rounded-lg p-0.5", compact && "flex-col")}>
       {LANGUAGES.map((lang) => (
         <button
           key={lang.code}

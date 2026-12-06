@@ -30,6 +30,8 @@ const en = {
     groupAdmin: "Admin",
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
   },
   common: {
     loading: "Loading…",
@@ -637,6 +639,8 @@ const hi: typeof en = {
     groupAdmin: "एडमिन",
     collapse: "साइडबार छोटा करें",
     expand: "साइडबार बड़ा करें",
+    openMenu: "मेनू खोलें",
+    closeMenu: "मेनू बंद करें",
   },
   common: {
     loading: "लोड हो रहा है…",
@@ -1244,6 +1248,8 @@ const mr: typeof en = {
     groupAdmin: "ॲडमिन",
     collapse: "साइडबार लहान करा",
     expand: "साइडबार मोठा करा",
+    openMenu: "मेनू उघडा",
+    closeMenu: "मेनू बंद करा",
   },
   common: {
     loading: "लोड होत आहे…",
