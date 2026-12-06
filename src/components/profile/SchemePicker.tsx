@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
-import { isOwnCard } from "@/lib/familySummary";
+import { myCustomers } from "@/lib/familySummary";
 import { schemeCounts } from "@/lib/schemes";
 import { cn, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -14,7 +14,7 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
  */
 export default function SchemePicker() {
   const { t } = useTranslation();
-  const { customers, settings } = useStore();
+  const { customers, transactions, settings } = useStore();
   const { schemes: saved, save } = useSchemePrefs();
   const [picked, setPicked] = useState<string[]>(saved);
   const [busy, setBusy] = useState(false);
@@ -25,9 +25,10 @@ export default function SchemePicker() {
   useEffect(() => setPicked(saved), [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = useMemo(() => {
-    const own = customers.filter((c) => isOwnCard(c, settings.fpsId));
+    // The same cards Customer Master lists, so the counts match it.
+    const own = myCustomers(customers, transactions, settings.fpsId);
     return schemeCounts(own.length > 0 ? own : customers, saved);
-  }, [customers, settings.fpsId, saved]);
+  }, [customers, transactions, settings.fpsId, saved]);
 
   const changed = [...picked].sort().join("|") !== [...saved].sort().join("|");
   const toggle = (s: string) => {
