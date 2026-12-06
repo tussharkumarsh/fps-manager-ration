@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { cn, getMonthName } from "@/lib/utils";
 import { myCustomers } from "@/lib/familySummary";
 import { apiFetch } from "@/lib/apiFetch";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 
 type Scope = "transactions" | "customers" | "inventory" | "all";
 
@@ -16,6 +19,21 @@ export default function SettingsPage() {
   const { settings, updateSettings, transactions, customers, syncLogs } = useStore();
   const [dangerMessage, setDangerMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [dangerBusy, setDangerBusy] = useState<Scope | null>(null);
+
+  // Data overview: the whole account, and also the schemes picked in Profile.
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const overview = useMemo(() => {
+    const mine = myCustomers(customers, transactions, settings.fpsId);
+    if (visibleSchemes.length === 0) return { transactions: transactions.length, customers: mine.length, scheme: null };
+    return {
+      transactions: transactions.length,
+      customers: mine.length,
+      scheme: {
+        transactions: transactionsInSchemes(transactions, customers, visibleSchemes).length,
+        customers: mine.filter((c) => inVisibleSchemes(c, visibleSchemes)).length,
+      },
+    };
+  }, [customers, transactions, settings.fpsId, visibleSchemes]);
 
   if (status === "loading") return null;
   if (session?.role !== "admin") {
@@ -73,6 +91,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("settings.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("settings.subtitle")}</p>
+        <SchemeFilterNote className="mt-1" />
       </div>
 
       {/* Shop details */}
@@ -117,13 +136,19 @@ export default function SettingsPage() {
         <div className="px-5 pt-4 text-sm font-semibold text-gray-900">{t("settings.dataOverview")}</div>
         <div className="grid grid-cols-3 divide-x divide-gray-100">
           {[
-            { label: t("nav.transactions"), value: transactions.length },
-            { label: t("nav.customers"), value: myCustomers(customers, transactions, settings.fpsId).length },
-            { label: t("settings.syncLogs"), value: syncLogs.length },
+            { label: t("nav.transactions"), value: overview.transactions, inSchemes: overview.scheme?.transactions },
+            { label: t("nav.customers"), value: overview.customers, inSchemes: overview.scheme?.customers },
+            { label: t("settings.syncLogs"), value: syncLogs.length, inSchemes: undefined },
           ].map((x) => (
             <div key={x.label} className="p-5">
               <div className="text-xs text-gray-500">{x.label}</div>
               <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{x.value.toLocaleString("en-IN")}</div>
+              {x.inSchemes !== undefined && (
+                <div className="mt-1 text-xs text-gray-500">
+                  {t("sync.inYourSchemes", { schemes: visibleSchemes.join(", ") })}:{" "}
+                  <b className="font-mono text-gray-700">{x.inSchemes.toLocaleString("en-IN")}</b>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -162,6 +187,9 @@ export default function SettingsPage() {
         <div className="px-5 py-4 border-b border-red-100 bg-red-50/50">
           <h3 className="text-sm font-semibold text-red-800">{t("settings.dangerZone")}</h3>
           <p className="text-xs text-red-700/80 mt-0.5">{t("settings.dangerZoneDesc", { fpsId: settings.fpsId })}</p>
+          {visibleSchemes.length > 0 && (
+            <p className="text-xs font-medium text-red-800 mt-1">{t("settings.dangerAllSchemes")}</p>
+          )}
         </div>
         <div className="divide-y divide-gray-100">
           {actions.map((a) => (
