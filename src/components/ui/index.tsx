@@ -111,7 +111,7 @@ export function Badge({ text, variant }: { text: string; variant?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium",
+        "inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap",
         styles[v] || "bg-gray-100 text-gray-600"
       )}
     >

@@ -7,39 +7,50 @@ import { useStore } from "@/store/useStore";
 import { cn, formatMonth, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { FamilySummary, SchemeCount } from "@/lib/familySummary";
+import { orderedSchemes, schemeColor } from "@/lib/schemes";
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+/** Adds per-scheme counts together. */
+const sumBy = (...counts: Record<string, number>[]) => {
+  const out: Record<string, number> = {};
+  for (const by of counts) for (const [k, v] of Object.entries(by)) out[k] = (out[k] ?? 0) + v;
+  return out;
+};
 
 /** Every registered family, active and disabled (as on Customer Master). */
 const allRegistered = (s: FamilySummary): SchemeCount => ({
   total: s.registered.total + s.disabledRegistered.total,
   phh: s.registered.phh + s.disabledRegistered.phh,
   aay: s.registered.aay + s.disabledRegistered.aay,
+  by: sumBy(s.registered.by, s.disabledRegistered.by),
 });
 
+/** One line per scheme (PHH, AAY, NPH, …); with `of`, "count / of" and a bar. */
 function SchemeRows({ count, of }: { count: SchemeCount; of?: SchemeCount }) {
-  const rows: { key: "phh" | "aay"; label: string; bar: string }[] = [
-    { key: "phh", label: "PHH", bar: "bg-blue-600" },
-    { key: "aay", label: "AAY", bar: "bg-amber-500" },
-  ];
+  const schemes = orderedSchemes(of?.by ?? count.by, count.by);
   return (
     <div className="mt-3 space-y-2">
-      {rows.map((r) => (
-        <div key={r.key}>
-          <div className="flex items-baseline justify-between text-xs">
-            <span className="font-medium text-gray-600">{r.label}</span>
-            <span className="font-mono font-semibold text-gray-800">
-              {formatNumber(count[r.key])}
-              {of && <span className="font-normal text-gray-400"> / {formatNumber(of[r.key])}</span>}
-            </span>
-          </div>
-          {of && (
-            <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-              <div className={cn("h-full rounded-full", r.bar)} style={{ width: `${pct(count[r.key], of[r.key])}%` }} />
+      {schemes.map((scheme) => {
+        const n = count.by[scheme] ?? 0;
+        const whole = of?.by[scheme] ?? 0;
+        return (
+          <div key={scheme}>
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="truncate font-medium text-gray-600">{scheme}</span>
+              <span className="font-mono font-semibold text-gray-800 whitespace-nowrap">
+                {formatNumber(n)}
+                {of && <span className="font-normal text-gray-400"> / {formatNumber(whole)}</span>}
+              </span>
             </div>
-          )}
-        </div>
-      ))}
+            {of && (
+              <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                <div className={cn("h-full rounded-full", schemeColor(scheme).bar)} style={{ width: `${pct(n, whole)}%` }} />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -134,7 +145,8 @@ function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; f
 }
 
 type ListTab = "pending" | "otherShop" | "unlisted" | "disabled";
-type SchemeFilter = "ALL" | "PHH" | "AAY";
+/** "ALL" or one scheme name (PHH, AAY, NPH, …). */
+type SchemeFilter = string;
 
 export function FamilySummarySection({
   summary, coverage, dealersWithoutList, isAllMonths, monthCount, fileMode = false, children,
@@ -157,6 +169,12 @@ export function FamilySummarySection({
 
   const s = summary;
   const totalServed = s.servedByScheme.total;
+  // Scheme buttons over the family lists: every scheme in this summary.
+  const listSchemes = useMemo(
+    () => orderedSchemes(s.servedByScheme.by, s.registered.by, s.disabledRegistered.by),
+    [s]
+  );
+  const pickedScheme = schemeFilter === "ALL" || listSchemes.includes(schemeFilter) ? schemeFilter : "ALL";
 
   // Other-shop families per home shop, most families first.
   const otherShopsByHome = useMemo(() => {
@@ -166,7 +184,7 @@ export function FamilySummarySection({
   }, [s]);
 
   const rows = useMemo(() => {
-    const keep = (scheme: string) => schemeFilter === "ALL" || scheme === schemeFilter;
+    const keep = (scheme: string) => pickedScheme === "ALL" || scheme === pickedScheme;
     if (tab === "pending") {
       return s.pendingCustomers.filter((c) => keep(c.scheme)).map((c) => ({
         key: c.srcNo, name: c.name, srcNo: c.srcNo, scheme: c.scheme, extra: c.mobile || "",
@@ -188,7 +206,7 @@ export function FamilySummarySection({
       key: f.customer.srcNo, name: f.customer.name, srcNo: f.customer.srcNo, scheme: f.scheme,
       extra: `${f.transactions} ${t("dashboard.txns")}${f.customer.disabledReason ? ` · ${f.customer.disabledReason}` : ""}`,
     }));
-  }, [s, tab, schemeFilter, t]);
+  }, [s, tab, pickedScheme, t]);
 
   const LIMIT = 24;
   const visible = expanded ? rows : rows.slice(0, LIMIT);
@@ -289,12 +307,12 @@ export function FamilySummarySection({
               </button>
             ))}
           </div>
-          <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
-            {(["ALL", "PHH", "AAY"] as SchemeFilter[]).map((f) => (
+          <div className="flex flex-wrap gap-0.5 p-0.5 rounded-lg bg-apple-fill">
+            {["ALL", ...listSchemes].map((f) => (
               <button key={f} onClick={() => { setSchemeFilter(f); setExpanded(false); }}
                 className={cn(
-                  "px-3 py-1 rounded-md text-xs font-medium transition-all",
-                  schemeFilter === f ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
+                  "px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all",
+                  pickedScheme === f ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
                 )}>
                 {f === "ALL" ? t("dashboard.all") : f}
               </button>
@@ -417,7 +435,7 @@ export function MonthWiseFamilyTable({
           </thead>
           <tbody>
             {rows.map(({ month, summary: s }) => {
-              const split = (c: SchemeCount) => `PHH ${c.phh} · AAY ${c.aay}`;
+              const split = (c: SchemeCount) => orderedSchemes(c.by).map((k) => `${k} ${c.by[k]}`).join(" · ");
               return (
                 <tr key={month} onClick={() => onSelect(month)}
                   className={cn(

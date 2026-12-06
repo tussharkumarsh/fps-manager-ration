@@ -13,6 +13,8 @@ import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySu
 import { monthlyTransactionBreakdown } from "@/lib/multiTransactions";
 import Link from "next/link";
 import { FamilySummarySection, MonthWiseFamilyTable } from "@/components/dashboard/FamilySummary";
+import { inVisibleSchemes, orderedSchemes, schemeColor, transactionsInSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { apiFetch } from "@/lib/apiFetch";
@@ -77,7 +79,14 @@ function SplitPie({ data, colors }: { data: { name: string; value: number }[]; c
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
-  const { transactions, customers: masterCustomers, settings, viewingDealer } = useStore();
+  const { transactions: allTransactions, customers: masterCustomers, settings, viewingDealer } = useStore();
+  // Schemes picked in Profile: every figure below is for those cards only
+  // (stock is the shop's real goods and is not split by scheme).
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const transactions = useMemo(
+    () => transactionsInSchemes(allTransactions, masterCustomers, visibleSchemes),
+    [allTransactions, masterCustomers, visibleSchemes]
+  );
   const { t } = useTranslation();
   const aggregateMode = session?.role === "admin" && !viewingDealer;
   const scopeLabel = aggregateMode
@@ -87,7 +96,7 @@ export default function DashboardPage() {
 
   const [monthFilter, setMonthFilter] = useState<string>(getCurrentMonth());
   const [chartView, setChartView] = useState<"items" | "txns">("items");
-  const monthOptions = useMemo(() => getDistinctMonths(transactions), [transactions]);
+  const monthOptions = useMemo(() => getDistinctMonths(allTransactions), [allTransactions]);
 
   const stock = useStock(monthFilter, viewingDealer?.fpsId, status === "authenticated");
 
@@ -105,10 +114,11 @@ export default function DashboardPage() {
   // Only master cards with at least one transaction (in any month) count.
   const customers = useMemo(
     () =>
-      aggregateMode
-        ? allDealersCustomers(masterCustomers, transactions)
-        : myCustomers(masterCustomers, transactions, viewingDealer?.fpsId ?? settings.fpsId),
-    [aggregateMode, masterCustomers, transactions, viewingDealer?.fpsId, settings.fpsId]
+      (aggregateMode
+        ? allDealersCustomers(masterCustomers, allTransactions)
+        : myCustomers(masterCustomers, allTransactions, viewingDealer?.fpsId ?? settings.fpsId)
+      ).filter((c) => inVisibleSchemes(c, visibleSchemes)),
+    [aggregateMode, masterCustomers, allTransactions, viewingDealer?.fpsId, settings.fpsId, visibleSchemes]
   );
   const fileMode = !aggregateMode && latestOwnFileCards(masterCustomers, viewingDealer?.fpsId ?? settings.fpsId) !== null;
   // The whole master (incl. other FPSs' cards) only supplies names.
@@ -139,10 +149,11 @@ export default function DashboardPage() {
   const txnBreakdown = useMemo(() => monthlyTransactionBreakdown(scopedTransactions), [scopedTransactions]);
 
   const schemeData = useMemo(
-    () => [
-      { name: "PHH", value: families.servedByScheme.phh },
-      { name: "AAY", value: families.servedByScheme.aay },
-    ],
+    () => {
+      const by = families.servedByScheme.by;
+      // Every scheme served (PHH, AAY, APL White, …); PHH and AAY stay even at 0.
+      return orderedSchemes({ PHH: 0, AAY: 0 }, by).map((name) => ({ name, value: by[name] ?? 0 }));
+    },
     [families]
   );
 
@@ -199,12 +210,18 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("dashboard.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">
-          {transactions.length === 0
+          {allTransactions.length === 0
             ? `${scopeLabel} · ${getMonthName(parseInt(settings.month))} ${settings.year}`
             : `${scopeLabel} · ${period} · ${t("transactions.recordsOf", { shown: formatNumber(scopedTransactions.length), total: formatNumber(transactions.length) })}`}
         </p>
+        {visibleSchemes.length > 0 && (
+          <p className="text-xs text-gray-500 mt-1">
+            {t("customers.schemeFilterNote", { schemes: visibleSchemes.join(", ") })} ·{" "}
+            <Link href="/profile" className="font-medium text-blue-600 hover:underline">{t("customers.schemeFilterChange")}</Link>
+          </p>
+        )}
       </div>
-      {transactions.length > 0 && (
+      {allTransactions.length > 0 && (
         <div className="flex gap-3 items-center">
           <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
           {monthFilter !== "ALL" && (
@@ -217,7 +234,7 @@ export default function DashboardPage() {
     </div>
   );
 
-  if (transactions.length === 0) {
+  if (allTransactions.length === 0) {
     return (
       <div className="p-6 space-y-5">
         {header}
@@ -300,7 +317,7 @@ export default function DashboardPage() {
         <div className="card p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
           <div>
             <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.schemeSplitFamilies")}</h3>
-            <SplitPie data={schemeData} colors={["#2563eb", "#d97706"]} />
+            <SplitPie data={schemeData} colors={schemeData.map((d) => schemeColor(d.name).hex)} />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.authMethods")}</h3>

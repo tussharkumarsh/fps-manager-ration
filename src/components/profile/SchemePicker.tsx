@@ -9,7 +9,7 @@ import { cn, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 
 /**
- * Profile → which schemes Customer Master shows. The choices are the
+ * Profile → which schemes Customer Master and the Dashboard show. The choices are the
  * schemes found on the dealer's own uploaded cards (AAY, PHH, NPH, …).
  */
 export default function SchemePicker() {

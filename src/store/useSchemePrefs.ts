@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { apiFetch } from "@/lib/apiFetch";
 
 interface SchemePrefsState {
-  /** Schemes the signed-in user shows in Customer Master; empty = all. */
+  /** Schemes the signed-in user shows in Customer Master and the Dashboard; empty = all. */
   schemes: string[];
   /** Which account the list was loaded for ("" = not yet). */
   loadedFor: string;

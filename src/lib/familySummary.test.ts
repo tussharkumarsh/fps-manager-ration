@@ -4,6 +4,11 @@ import assert from "node:assert/strict";
 import { allDealersCustomers, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
 import type { Customer, Transaction } from "@/types";
 
+/** A PHH/AAY-only count, with its per-scheme split (zero schemes left out). */
+const sc = (total: number, phh: number, aay: number) => ({
+  total, phh, aay, by: { ...(phh ? { PHH: phh } : {}), ...(aay ? { AAY: aay } : {}) },
+});
+
 const cust = (srcNo: string, scheme: "PHH" | "AAY", disabled = false): Customer => ({
   srcNo, name: `N${srcNo}`, scheme, disabled,
 });
@@ -29,9 +34,9 @@ test("counts families, not transactions, against active Customer Master families
     tx("P1", "PHH", "2026-06-09 10:00"),
   ];
   const s = familySummary(txs, customers);
-  assert.deepEqual(s.registered, { total: 5, phh: 3, aay: 2 });
-  assert.deepEqual(s.collected, { total: 2, phh: 1, aay: 1 });
-  assert.deepEqual(s.pending, { total: 3, phh: 2, aay: 1 });
+  assert.deepEqual(s.registered, sc(5, 3, 2));
+  assert.deepEqual(s.collected, sc(2, 1, 1));
+  assert.deepEqual(s.pending, sc(3, 2, 1));
   assert.deepEqual(s.pendingCustomers.map((c) => c.srcNo).sort(), ["A2", "P2", "P3"]);
   assert.equal(s.transactions, 5);
 });
@@ -46,22 +51,22 @@ test("other-shop and disabled families are counted separately, never as collecte
     tx("D1", "PHH", "2026-06-04 10:00"),
   ];
   const s = familySummary(txs, customers);
-  assert.deepEqual(s.collected, { total: 1, phh: 1, aay: 0 });
-  assert.deepEqual(s.otherShop, { total: 2, phh: 1, aay: 1 });
+  assert.deepEqual(s.collected, sc(1, 1, 0));
+  assert.deepEqual(s.otherShop, sc(2, 1, 1));
   assert.deepEqual(s.otherShopFamilies.map((f) => [f.srcNo, f.homeFps, f.transactions]), [
     ["X1", "151209500218", 2],
     ["X2", "151209500228", 1],
   ]);
-  assert.deepEqual(s.disabledServed, { total: 1, phh: 1, aay: 0 });
+  assert.deepEqual(s.disabledServed, sc(1, 1, 0));
   assert.equal(s.disabledFamilies[0].customer.srcNo, "D1");
   assert.equal(s.disabledFamilies[0].transactions, 2);
-  assert.deepEqual(s.servedByScheme, { total: 4, phh: 3, aay: 1 });
+  assert.deepEqual(s.servedByScheme, sc(4, 3, 1));
 });
 
 test("scheme comes from Customer Master for registered families", () => {
   // The portal recorded the transaction as PHH but the master says AAY.
   const s = familySummary([tx("A1", "PHH", "2026-06-01 10:00")], customers);
-  assert.deepEqual(s.collected, { total: 1, phh: 0, aay: 1 });
+  assert.deepEqual(s.collected, sc(1, 0, 1));
 });
 
 test("over several months a family that collected in any month counts once", () => {
@@ -71,8 +76,8 @@ test("over several months a family that collected in any month counts once", () 
     tx("P1", "PHH", "2026-05-01 10:00"),
   ];
   const s = familySummary(txs, customers);
-  assert.deepEqual(s.collected, { total: 2, phh: 1, aay: 1 });
-  assert.deepEqual(s.pending, { total: 3, phh: 2, aay: 1 });
+  assert.deepEqual(s.collected, sc(2, 1, 1));
+  assert.deepEqual(s.pending, sc(3, 2, 1));
 });
 
 test("monthlyFamilySummary gives one row per month, newest first", () => {
@@ -84,9 +89,9 @@ test("monthlyFamilySummary gives one row per month, newest first", () => {
   ];
   const rows = monthlyFamilySummary(txs, customers);
   assert.deepEqual(rows.map((r) => r.month), ["2026-06", "2026-05"]);
-  assert.deepEqual(rows[0].summary.collected, { total: 2, phh: 1, aay: 1 });
+  assert.deepEqual(rows[0].summary.collected, sc(2, 1, 1));
   assert.equal(rows[0].summary.otherShop.total, 1);
-  assert.deepEqual(rows[1].summary.collected, { total: 1, phh: 0, aay: 1 });
+  assert.deepEqual(rows[1].summary.collected, sc(1, 0, 1));
 });
 
 test("monthlyFamilySummary groups by ration month, not transaction date", () => {
@@ -97,7 +102,7 @@ test("monthlyFamilySummary groups by ration month, not transaction date", () => 
   ];
   const rows = monthlyFamilySummary(txs, customers);
   assert.deepEqual(rows.map((r) => r.month), ["2026-04"]);
-  assert.deepEqual(rows[0].summary.collected, { total: 3, phh: 2, aay: 1 });
+  assert.deepEqual(rows[0].summary.collected, sc(3, 2, 1));
 });
 
 test("own cards missing from Customer Master are not counted as other shops", () => {
@@ -108,9 +113,9 @@ test("own cards missing from Customer Master are not counted as other shops", ()
     tx("MIX", "AAY", "2026-11-05 10:00"), // later visit recorded as Self
   ];
   const s = familySummary(txs, customers);
-  assert.deepEqual(s.unlisted, { total: 1, phh: 1, aay: 0 });
+  assert.deepEqual(s.unlisted, sc(1, 1, 0));
   assert.deepEqual(s.unlistedFamilies.map((f) => f.srcNo), ["NEW1"]);
-  assert.deepEqual(s.otherShop, { total: 2, phh: 1, aay: 1 });
+  assert.deepEqual(s.otherShop, sc(2, 1, 1));
   assert.deepEqual(s.otherShopFamilies.map((f) => [f.srcNo, f.homeFps]), [
     ["X1", "151209500218"],
     ["MIX", "151209500228"],
@@ -210,8 +215,8 @@ test("myCustomers: without an own file, the transaction rule still applies", () 
 test("familySummary counts disabled master cards too, so registered = active + disabled", () => {
   const master = [cust("A1", "AAY"), cust("P1", "PHH"), cust("D1", "PHH", true), cust("D2", "AAY", true)];
   const s = familySummary([tx("A1", "AAY", "2026-11-01 10:00")], master);
-  assert.deepEqual(s.registered, { total: 2, phh: 1, aay: 1 }); // active
-  assert.deepEqual(s.disabledRegistered, { total: 2, phh: 1, aay: 1 });
+  assert.deepEqual(s.registered, sc(2, 1, 1)); // active
+  assert.deepEqual(s.disabledRegistered, sc(2, 1, 1));
 });
 
 test("allDealersCustomers counts for each dealer only his own cards", () => {
@@ -229,4 +234,16 @@ test("allDealersCustomers counts for each dealer only his own cards", () => {
     [sold("D1", "old"), sold("D2", "took"), sold("D1", "never-took")]
   );
   assert.deepEqual(out.map((c) => c.srcNo), ["own", "took"]);
+});
+
+test("familySummary splits by every scheme from the file, not only PHH/AAY", () => {
+  const customers: Customer[] = [
+    { srcNo: "A", name: "A", scheme: "PHH", schemeName: "PHH" },
+    { srcNo: "B", name: "B", schemeName: "NPH" },
+    { srcNo: "C", name: "C", schemeName: "APL White" },
+  ];
+  const s = familySummary([tx("C", "PHH", "2026-11-05 10:00")], customers);
+  assert.deepEqual(s.registered, { total: 3, phh: 1, aay: 0, by: { PHH: 1, NPH: 1, "APL White": 1 } });
+  assert.deepEqual(s.collected.by, { "APL White": 1 });
+  assert.deepEqual(s.pendingCustomers.map((c) => [c.srcNo, c.scheme]), [["B", "NPH"], ["A", "PHH"]]);
 });

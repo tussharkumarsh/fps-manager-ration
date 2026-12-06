@@ -1,6 +1,7 @@
 import type { Customer, Transaction } from "@/types";
 import { groupBy, rationMonth } from "./utils";
 import { homeFpsOf } from "./portability";
+import { schemeOf } from "./schemes";
 
 /**
  * The Customer Master cards that have at least one transaction in the
@@ -121,12 +122,14 @@ export interface SchemeCount {
   total: number;
   phh: number;
   aay: number;
+  /** Every scheme by name (PHH, AAY, NPH, APL White, …); phh/aay above are the PHH and AAY entries. */
+  by: Record<string, number>;
 }
 
 export interface OtherShopFamily {
   srcNo: string;
   name?: string;
-  scheme: "PHH" | "AAY";
+  scheme: string;
   /** FPS the ration card belongs to (the transaction's portability column), when known. */
   homeFps: string;
   transactions: number;
@@ -134,7 +137,7 @@ export interface OtherShopFamily {
 
 export interface DisabledFamily {
   customer: Customer;
-  scheme: "PHH" | "AAY";
+  scheme: string;
   transactions: number;
 }
 
@@ -147,7 +150,7 @@ export interface FamilySummary {
   collected: SchemeCount;
   /** Active registered families with no transaction in the period. */
   pending: SchemeCount;
-  pendingCustomers: (Customer & { scheme: "PHH" | "AAY" })[];
+  pendingCustomers: (Omit<Customer, "scheme"> & { scheme: string })[];
   /** Cards of other shops (portability column names another FPS) that took ration here. */
   otherShop: SchemeCount;
   otherShopFamilies: OtherShopFamily[];
@@ -165,17 +168,26 @@ export interface FamilySummary {
   transactions: number;
 }
 
-const zero = (): SchemeCount => ({ total: 0, phh: 0, aay: 0 });
+const zero = (): SchemeCount => ({ total: 0, phh: 0, aay: 0, by: {} });
 
-function add(count: SchemeCount, scheme: "PHH" | "AAY") {
+function add(count: SchemeCount, scheme: string) {
   count.total++;
   if (scheme === "AAY") count.aay++;
-  else count.phh++;
+  else if (scheme === "PHH") count.phh++;
+  count.by[scheme] = (count.by[scheme] ?? 0) + 1;
 }
 
 function normScheme(s: string | undefined): "PHH" | "AAY" | undefined {
   const v = (s || "").trim().toUpperCase();
   return v === "AAY" ? "AAY" : v === "PHH" ? "PHH" : undefined;
+}
+
+/**
+ * A family's scheme: the card's own (as in the government file: PHH, AAY,
+ * NPH, APL White, …), else its latest transaction's PHH/AAY, else PHH.
+ */
+function familyScheme(card: Customer | undefined, latest: Transaction | undefined): string {
+  return (card && schemeOf(card)) || normScheme(latest?.scheme) || "PHH";
 }
 
 /**
@@ -235,11 +247,11 @@ export function familySummary(
 
   for (const c of customers) {
     if (c.disabled) {
-      add(s.disabledRegistered, normScheme(c.scheme) ?? normScheme(served.get(c.srcNo)?.latest.scheme) ?? "PHH");
+      add(s.disabledRegistered, familyScheme(c, served.get(c.srcNo)?.latest));
       continue;
     }
     const hit = served.get(c.srcNo);
-    const scheme = normScheme(c.scheme) ?? normScheme(hit?.latest.scheme) ?? "PHH";
+    const scheme = familyScheme(c, hit?.latest);
     add(s.registered, scheme);
     if (hit) {
       add(s.collected, scheme);
@@ -254,12 +266,12 @@ export function familySummary(
     const c = master.get(srcNo);
     if (c && !c.disabled) continue;
     if (c) {
-      const scheme = normScheme(c.scheme) ?? normScheme(hit.latest.scheme) ?? "PHH";
+      const scheme = familyScheme(c, hit.latest);
       add(s.disabledServed, scheme);
       add(s.servedByScheme, scheme);
       s.disabledFamilies.push({ customer: c, scheme, transactions: hit.count });
     } else {
-      const scheme = normScheme(hit.latest.scheme) ?? "PHH";
+      const scheme = familyScheme(undefined, hit.latest);
       add(s.servedByScheme, scheme);
       const name = nameOf.get(srcNo) || hit.latest.customerName;
       const family = { srcNo, name, scheme, homeFps: hit.homeFps, transactions: hit.count };
