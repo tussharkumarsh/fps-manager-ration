@@ -147,7 +147,8 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
       )}
 
       {/* Key figures */}
-      <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* Other shops sit two to a row on wide screens: 2×2 there, so dates fit. */}
+      <div className={cn("mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2", !d.own && "xl:grid-cols-2")}>
         <Figure label={t("otherShops.cards")} value={n(cards)} />
         <Figure label={t("otherShops.units")} value={n(members)} />
         <Figure
