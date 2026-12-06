@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { Badge, DataTable } from "@/components/ui";
@@ -14,6 +14,9 @@ import type { DayComparison } from "@/app/api/transactions/verify/route";
 import type { SyncLog, ScmSyncLog } from "@/types";
 import { MonthYearFields } from "@/components/sync/MonthYearFields";
 import { NightlySyncCard } from "@/components/sync/NightlySyncCard";
+import { transactionsInSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 
 /** The portal could not be reached (network/TLS failure, timeout or a 5xx). */
 const PORTAL_DOWN = /failed to reach epos|fetch failed|timeout|timed out|status 5\d\d/i;
@@ -42,8 +45,16 @@ export default function SyncPage() {
     addScmSyncLog,
     scmSyncLogs,
     transactions,
+    customers,
     viewingDealer,
   } = useStore();
+  // Fetching and checking always cover the whole shop; only the count of
+  // what is loaded is also shown for the schemes picked in Profile.
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const schemeTxnCount = useMemo(
+    () => (visibleSchemes.length === 0 ? null : transactionsInSchemes(transactions, customers, visibleSchemes).length),
+    [transactions, customers, visibleSchemes]
+  );
   const { data: session } = useSession();
   const { t } = useTranslation();
   const readOnly = session?.role === "admin";
@@ -307,6 +318,8 @@ export default function SyncPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("sync.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("sync.subtitle")}</p>
+        <SchemeFilterNote className="mt-1" />
+        {visibleSchemes.length > 0 && <p className="text-xs text-gray-400 mt-0.5">{t("sync.schemeWholeShop")}</p>}
       </div>
 
       {readOnly && (
@@ -325,6 +338,12 @@ export default function SyncPage() {
           <div className="mt-1 text-xs text-gray-500">
             {t("sync.uniqueDates")}: {new Set(transactions.map((tx) => tx.date.split(" ")[0])).size}
           </div>
+          {schemeTxnCount !== null && (
+            <div className="mt-1 text-xs text-gray-500">
+              {t("sync.inYourSchemes", { schemes: visibleSchemes.join(", ") })}:{" "}
+              <b className="font-mono text-gray-700">{schemeTxnCount.toLocaleString("en-IN")}</b>
+            </div>
+          )}
         </div>
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("sync.serverStatus")} {getMonthName(Number(settings.month))} {settings.year}</div>
