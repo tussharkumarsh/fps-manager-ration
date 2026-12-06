@@ -7,6 +7,7 @@ import { itemsOf, monthlyTransactionBreakdown, multiTransactionFamilies, type It
 import { cn, formatDate, formatMonth, formatNumber, dateOnly, groupBy, rationMonth } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, Transaction } from "@/types";
+import { familySchemeOf, orderedSchemes } from "@/lib/schemes";
 
 type ShopFilter = "ALL" | "OWN" | "OTHER";
 
@@ -25,7 +26,8 @@ export function MultiTransactionReport({
   periodLabel: string;
 }) {
   const { t } = useTranslation();
-  const [scheme, setScheme] = useState<"ALL" | "PHH" | "AAY">("ALL");
+  // "ALL" or one family scheme (the card's own: PHH, AAY, NPH, …).
+  const [scheme, setScheme] = useState<string>("ALL");
   const [shopFilter, setShopFilter] = useState<ShopFilter>("ALL");
 
   const itemLabel: Record<ItemField, string> = {
@@ -37,6 +39,8 @@ export function MultiTransactionReport({
   };
 
   const nameOf = useMemo(() => new Map(customers.map((c) => [c.srcNo, c.name])), [customers]);
+  const cardOf = useMemo(() => new Map(customers.map((c) => [c.srcNo, c])), [customers]);
+  const schemeOfFamily = (srcNo: string, txScheme: string) => familySchemeOf(cardOf.get(srcNo), txScheme);
 
   const byMonth = useMemo(
     () => Array.from(groupBy(transactions, rationMonth).entries()).sort((a, b) => b[0].localeCompare(a[0])),
@@ -45,18 +49,31 @@ export function MultiTransactionReport({
 
   const summary = useMemo(() => monthlyTransactionBreakdown(transactions), [transactions]);
 
+  // Scheme buttons: the schemes of the families in this report.
+  const familySchemes = useMemo(() => {
+    const n: Record<string, number> = {};
+    for (const [, list] of byMonth) {
+      for (const fam of multiTransactionFamilies(list)) {
+        const s = schemeOfFamily(fam.srcNo, fam.scheme);
+        n[s] = (n[s] ?? 0) + 1;
+      }
+    }
+    return orderedSchemes(n);
+  }, [byMonth, cardOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  const picked = scheme === "ALL" || familySchemes.includes(scheme) ? scheme : "ALL";
+
   const rows = useMemo(() => {
     const out: { month: string; fam: ReturnType<typeof multiTransactionFamilies>[number] }[] = [];
     for (const [month, list] of byMonth) {
       for (const fam of multiTransactionFamilies(list)) {
-        if (scheme !== "ALL" && fam.scheme !== scheme) continue;
+        if (picked !== "ALL" && schemeOfFamily(fam.srcNo, fam.scheme) !== picked) continue;
         if (shopFilter === "OWN" && fam.homeFps) continue;
         if (shopFilter === "OTHER" && !fam.homeFps) continue;
         out.push({ month, fam });
       }
     }
     return out;
-  }, [byMonth, scheme, shopFilter]);
+  }, [byMonth, picked, shopFilter, cardOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showMonth = byMonth.length > 1;
   const qty = (n: number) => formatNumber(Math.round(n * 1000) / 1000);
@@ -95,8 +112,8 @@ export function MultiTransactionReport({
 
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1">
-          {(["ALL", "PHH", "AAY"] as const).map((s) => (
-            <button key={s} onClick={() => setScheme(s)} className={pill(scheme === s)}>
+          {["ALL", ...familySchemes].map((s) => (
+            <button key={s} onClick={() => setScheme(s)} className={pill(picked === s)}>
               {s === "ALL" ? t("dashboard.all") : s}
             </button>
           ))}
@@ -152,7 +169,7 @@ export function MultiTransactionReport({
                                 <div className="font-semibold text-gray-800">{nameOf.get(fam.srcNo) || tx.customerName || "—"}</div>
                                 <div className="text-gray-400">{span} {t("reports.txnCount")}</div>
                               </td>
-                              <td rowSpan={span} className="px-3 py-2"><Badge text={fam.scheme} /></td>
+                              <td rowSpan={span} className="px-3 py-2"><Badge text={schemeOfFamily(fam.srcNo, fam.scheme)} /></td>
                               <td rowSpan={span} className="px-3 py-2">
                                 {fam.homeFps
                                   ? <ShopTag fps={fam.homeFps} className="text-cyan-800" />

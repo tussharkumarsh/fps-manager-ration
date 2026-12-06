@@ -15,6 +15,7 @@ import Link from "next/link";
 import { FamilySummarySection, MonthWiseFamilyTable } from "@/components/dashboard/FamilySummary";
 import { inVisibleSchemes, orderedSchemes, schemeColor, transactionsInSchemes } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { apiFetch } from "@/lib/apiFetch";
@@ -214,12 +215,7 @@ export default function DashboardPage() {
             ? `${scopeLabel} · ${getMonthName(parseInt(settings.month))} ${settings.year}`
             : `${scopeLabel} · ${period} · ${t("transactions.recordsOf", { shown: formatNumber(scopedTransactions.length), total: formatNumber(transactions.length) })}`}
         </p>
-        {visibleSchemes.length > 0 && (
-          <p className="text-xs text-gray-500 mt-1">
-            {t("customers.schemeFilterNote", { schemes: visibleSchemes.join(", ") })} ·{" "}
-            <Link href="/profile" className="font-medium text-blue-600 hover:underline">{t("customers.schemeFilterChange")}</Link>
-          </p>
-        )}
+        <SchemeFilterNote className="mt-1" />
       </div>
       {allTransactions.length > 0 && (
         <div className="flex gap-3 items-center">

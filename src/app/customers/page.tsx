@@ -19,7 +19,7 @@ import { allDealersCustomers, hiddenFromMaster, isOwnCard, myCustomers } from "@
 import { isNotInLatestFile, latestBySource } from "@/lib/fpsSummary";
 import { inVisibleSchemes, schemeOf } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
-import Link from "next/link";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 
 const PAGE_SIZE = 25;
 
@@ -425,12 +425,7 @@ export default function CustomersPage() {
           ℹ️ {t(fileMode ? "customers.hiddenNotInFile" : "customers.hiddenNoTxn", { count: formatNumber(hidden.count) })}
         </p>
       )}
-      {visibleSchemes.length > 0 && (
-        <p className="text-xs text-gray-500">
-          {t("customers.schemeFilterNote", { schemes: visibleSchemes.join(", ") })} ·{" "}
-          <Link href="/profile" className="font-medium text-blue-600 hover:underline">{t("customers.schemeFilterChange")}</Link>
-        </p>
-      )}
+      <SchemeFilterNote />
 
       {/* Customer list */}
       {customers.length === 0 && cardFilter === "all" ? (

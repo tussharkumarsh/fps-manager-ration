@@ -90,3 +90,14 @@ export function schemeColor(scheme: string): { bar: string; hex: string } {
   for (const ch of scheme) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return OTHER_COLORS[h % OTHER_COLORS.length];
 }
+
+/**
+ * A family's scheme: the card's own (as in the government file: PHH, AAY,
+ * NPH, APL White, …), else the PHH/AAY of its transaction, else PHH.
+ */
+export function familySchemeOf(card: Pick<Customer, "scheme" | "schemeName"> | undefined, txScheme?: string): string {
+  const fromCard = card ? schemeOf(card) : "";
+  if (fromCard) return fromCard;
+  const tx = (txScheme || "").trim().toUpperCase();
+  return tx === "AAY" ? "AAY" : "PHH";
+}

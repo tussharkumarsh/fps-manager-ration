@@ -12,13 +12,22 @@ import type { Transaction } from "@/types";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useOtherShops } from "@/store/useOtherShops";
 import { shopLabel } from "@/lib/otherShops";
+import { transactionsInSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 
 /** `customer` is name + SRC No, so the table search finds a row by either. */
 type TransactionRow = Transaction & { customerName?: string; dealerName?: string; customer?: string };
 
 export default function TransactionsPage() {
   const { data: session } = useSession();
-  const { transactions, customers, settings, viewingDealer } = useStore();
+  const { transactions: allTransactions, customers, settings, viewingDealer } = useStore();
+  // Only the families of the schemes picked in Profile.
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const transactions = useMemo(
+    () => transactionsInSchemes(allTransactions, customers, visibleSchemes),
+    [allTransactions, customers, visibleSchemes]
+  );
   const { t } = useTranslation();
   const { byFps: shopsByFps, directory: shopDirectory } = useOtherShops();
   const showDealerColumn = session?.role === "admin" && !viewingDealer;
@@ -45,7 +54,7 @@ export default function TransactionsPage() {
     [transactions, customerMap]
   );
 
-  const monthOptions = useMemo(() => getDistinctMonths(transactions), [transactions]);
+  const monthOptions = useMemo(() => getDistinctMonths(allTransactions), [allTransactions]);
 
   const filtered = useMemo(() => {
     let result = enriched;
@@ -120,7 +129,7 @@ export default function TransactionsPage() {
   ] as const;
   const givenItems = items.filter((it) => totals[it.key] > 0);
 
-  if (transactions.length === 0) {
+  if (allTransactions.length === 0) {
     return (
       <div className="p-6 space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("transactions.title")}</h1>
@@ -143,6 +152,7 @@ export default function TransactionsPage() {
             {periodLabel(monthFilter, t("transactions.allMonths"), fromDate, toDate)} ·{" "}
             {t("transactions.recordsOf", { shown: formatNumber(filtered.length), total: formatNumber(transactions.length) })}
           </p>
+          <SchemeFilterNote className="mt-1" />
         </div>
         <button onClick={handleExportPdf} disabled={filtered.length === 0} className="btn-secondary">
           {t("common.exportPdf")}

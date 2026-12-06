@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inVisibleSchemes, orderedSchemes, schemeCounts, schemeOf, transactionsInSchemes } from "./schemes";
+import { familySchemeOf, inVisibleSchemes, orderedSchemes, schemeCounts, schemeOf, transactionsInSchemes } from "./schemes";
 
 test("schemeOf prefers the file's scheme name, then PHH/AAY", () => {
   assert.equal(schemeOf({ schemeName: "NPH" }), "NPH");
@@ -45,4 +45,11 @@ test("orderedSchemes puts PHH and AAY first, then the rest largest first", () =>
     "PHH", "AAY", "NPH", "APL White", "APL (Farmer)",
   ]);
   assert.deepEqual(orderedSchemes(undefined), []);
+});
+
+test("familySchemeOf takes the card's own scheme, else the transaction's, else PHH", () => {
+  assert.equal(familySchemeOf({ schemeName: "APL White" }, "PHH"), "APL White");
+  assert.equal(familySchemeOf(undefined, "AAY"), "AAY");
+  assert.equal(familySchemeOf({}, "aay"), "AAY");
+  assert.equal(familySchemeOf(undefined, undefined), "PHH");
 });

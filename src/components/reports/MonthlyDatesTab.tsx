@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { dateOnly, formatDate, getMonthName, rationMonth } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, Transaction } from "@/types";
+import { orderedSchemes, schemeCounts, schemeOf } from "@/lib/schemes";
 
 /**
  * Reports → Monthly Dates: one row per customer, one column per chosen
@@ -18,7 +19,12 @@ export function MonthlyDatesTab({
   monthOptions: { value: string; label: string }[];
 }) {
   const { t } = useTranslation();
-  const [pivotScheme, setPivotScheme] = useState<"ALL" | "PHH" | "AAY">("ALL");
+  // "ALL" or one scheme from the cards (PHH, AAY, NPH, …).
+  const [pivotScheme, setPivotScheme] = useState<string>("ALL");
+  const schemeOptions = useMemo(
+    () => orderedSchemes(Object.fromEntries(schemeCounts(customers).map((o) => [o.scheme, o.count]))),
+    [customers]
+  );
   const [pivotMonths, setPivotMonths] = useState<string[]>(["", "", ""]);
   const [pivotSort, setPivotSort] = useState<"asc" | "desc" | null>(null);
 
@@ -31,18 +37,17 @@ export function MonthlyDatesTab({
   const pivotDatesByCustomer = useMemo(() => {
     const map: Record<string, Record<string, string>> = {};
     transactions.forEach((tx) => {
-      if (pivotScheme !== "ALL" && tx.scheme !== pivotScheme) return;
       const day = dateOnly(tx.date);
       const ym = rationMonth(tx);
       if (!map[tx.srcNo]) map[tx.srcNo] = {};
       map[tx.srcNo][ym] = day;
     });
     return map;
-  }, [transactions, pivotScheme]);
+  }, [transactions]);
 
   const pivotRows = useMemo(() => {
     const rows = customers
-      .filter((c) => pivotScheme === "ALL" || c.scheme === pivotScheme)
+      .filter((c) => pivotScheme === "ALL" || schemeOf(c) === pivotScheme)
       .map((c) => ({
         srcNo: c.srcNo,
         name: c.name,
@@ -63,12 +68,13 @@ export function MonthlyDatesTab({
       <div className="no-print flex flex-wrap items-center gap-3 mb-4">
         <select
           value={pivotScheme}
-          onChange={(e) => setPivotScheme(e.target.value as "ALL" | "PHH" | "AAY")}
+          onChange={(e) => setPivotScheme(e.target.value)}
           className="input-field w-36 text-xs"
         >
           <option value="ALL">{t("reports.schemeAll")}</option>
-          <option value="PHH">PHH</option>
-          <option value="AAY">AAY</option>
+          {schemeOptions.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
 
         {[0, 1, 2].map((idx) => (

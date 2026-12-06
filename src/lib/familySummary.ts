@@ -1,7 +1,7 @@
 import type { Customer, Transaction } from "@/types";
 import { groupBy, rationMonth } from "./utils";
 import { homeFpsOf } from "./portability";
-import { schemeOf } from "./schemes";
+import { familySchemeOf } from "./schemes";
 
 /**
  * The Customer Master cards that have at least one transaction in the
@@ -177,19 +177,6 @@ function add(count: SchemeCount, scheme: string) {
   count.by[scheme] = (count.by[scheme] ?? 0) + 1;
 }
 
-function normScheme(s: string | undefined): "PHH" | "AAY" | undefined {
-  const v = (s || "").trim().toUpperCase();
-  return v === "AAY" ? "AAY" : v === "PHH" ? "PHH" : undefined;
-}
-
-/**
- * A family's scheme: the card's own (as in the government file: PHH, AAY,
- * NPH, APL White, …), else its latest transaction's PHH/AAY, else PHH.
- */
-function familyScheme(card: Customer | undefined, latest: Transaction | undefined): string {
-  return (card && schemeOf(card)) || normScheme(latest?.scheme) || "PHH";
-}
-
 /**
  * Family-level summary of a set of transactions against Customer Master.
  *
@@ -247,11 +234,11 @@ export function familySummary(
 
   for (const c of customers) {
     if (c.disabled) {
-      add(s.disabledRegistered, familyScheme(c, served.get(c.srcNo)?.latest));
+      add(s.disabledRegistered, familySchemeOf(c, served.get(c.srcNo)?.latest.scheme));
       continue;
     }
     const hit = served.get(c.srcNo);
-    const scheme = familyScheme(c, hit?.latest);
+    const scheme = familySchemeOf(c, hit?.latest.scheme);
     add(s.registered, scheme);
     if (hit) {
       add(s.collected, scheme);
@@ -266,12 +253,12 @@ export function familySummary(
     const c = master.get(srcNo);
     if (c && !c.disabled) continue;
     if (c) {
-      const scheme = familyScheme(c, hit.latest);
+      const scheme = familySchemeOf(c, hit.latest.scheme);
       add(s.disabledServed, scheme);
       add(s.servedByScheme, scheme);
       s.disabledFamilies.push({ customer: c, scheme, transactions: hit.count });
     } else {
-      const scheme = familyScheme(undefined, hit.latest);
+      const scheme = familySchemeOf(undefined, hit.latest.scheme);
       add(s.servedByScheme, scheme);
       const name = nameOf.get(srcNo) || hit.latest.customerName;
       const family = { srcNo, name, scheme, homeFps: hit.homeFps, transactions: hit.count };

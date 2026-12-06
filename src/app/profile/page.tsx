@@ -163,7 +163,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Which schemes Customer Master and the Dashboard show */}
+      {/* Which schemes the app shows */}
       <SchemePicker />
     </div>
   );

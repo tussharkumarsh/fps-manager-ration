@@ -13,6 +13,9 @@ import { MultiTransactionReport } from "@/components/reports/MultiTransactionRep
 import { PendingListTab } from "@/components/reports/PendingListTab";
 import { GoshwaraTab } from "@/components/reports/GoshwaraTab";
 import { MonthlyDatesTab } from "@/components/reports/MonthlyDatesTab";
+import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 
 const DAILY_COLUMNS_STORAGE_KEY = "reports.dailyColumns.v2";
 /** Saved before the Families column existed; read once and carried over with it switched on. */
@@ -28,20 +31,26 @@ type SchemeRow = Transaction & { customerName?: string; customer?: string };
 export default function ReportsPage() {
   const { data: session } = useSession();
   const { t } = useTranslation();
-  const { transactions, customers: allCustomers, settings, viewingDealer } = useStore();
+  const { transactions: allTransactions, customers: allCustomers, settings, viewingDealer } = useStore();
   const isAdmin = session?.role === "admin";
   const readOnly = isAdmin;
   const aggregateMode = isAdmin && !viewingDealer;
+  // Schemes picked in Profile: every report covers those families only.
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const transactions = useMemo(
+    () => transactionsInSchemes(allTransactions, allCustomers, visibleSchemes),
+    [allTransactions, allCustomers, visibleSchemes]
+  );
   // Active master cards with at least one transaction (in any month): cards
   // that never took ration stay out of the pending list and every report.
   const customers = useMemo(
     () =>
       activeCustomers(
         aggregateMode
-          ? allDealersCustomers(allCustomers, transactions)
-          : myCustomers(allCustomers, transactions, viewingDealer?.fpsId ?? settings.fpsId)
-      ),
-    [aggregateMode, allCustomers, transactions, viewingDealer?.fpsId, settings.fpsId]
+          ? allDealersCustomers(allCustomers, allTransactions)
+          : myCustomers(allCustomers, allTransactions, viewingDealer?.fpsId ?? settings.fpsId)
+      ).filter((c) => inVisibleSchemes(c, visibleSchemes)),
+    [aggregateMode, allCustomers, allTransactions, viewingDealer?.fpsId, settings.fpsId, visibleSchemes]
   );
   const scopeLabel = aggregateMode
     ? t("common.allDealersCollective")
@@ -88,7 +97,7 @@ export default function ReportsPage() {
     }
   };
 
-  const monthOptions = useMemo(() => getDistinctMonths(transactions), [transactions]);
+  const monthOptions = useMemo(() => getDistinctMonths(allTransactions), [allTransactions]);
 
   const scopedTransactions = useMemo(() => {
     let result = transactions;
@@ -205,7 +214,7 @@ export default function ReportsPage() {
   ];
   const current = reports.find((r) => r.id === reportType) ?? reports[0];
 
-  if (transactions.length === 0) {
+  if (allTransactions.length === 0) {
     return (
       <div className="p-6 space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("reports.title")}</h1>
@@ -222,7 +231,12 @@ export default function ReportsPage() {
         <p className="text-sm text-gray-500 mt-1">
           {scopeLabel} · {monthLabel} · {t("transactions.recordsOf", { shown: formatNumber(scopedTransactions.length), total: formatNumber(transactions.length) })}
         </p>
+        <SchemeFilterNote className="mt-1" />
       </div>
+      {/* On paper too: a report of some schemes only says which. */}
+      {visibleSchemes.length > 0 && (
+        <p className="hidden print:block text-xs text-center">{t("reports.printSchemes", { schemes: visibleSchemes.join(", ") })}</p>
+      )}
 
       {/* Which report + period */}
       <div className="no-print card p-4 space-y-4">
