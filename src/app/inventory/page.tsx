@@ -11,6 +11,9 @@ import { cn, formatNumber, getMonthName } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { GovStockRegisterEntry, InventoryItem, InventoryLedgerEntry, StockFigure } from "@/types";
 import { canonicalCommodity, extraGovCommodities, govStockByCommodity } from "@/lib/govStock";
+import { orderedSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 
 interface AggregateRow extends InventoryLedgerEntry {
   opening: number;
@@ -351,6 +354,50 @@ export default function InventoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aggregateMode, aggregateRows, inventoryItems, ledgerByItem, scmReceivedByCommodity, govByCommodity, extraGovStock]);
 
+  // Schemes picked in Profile. Stock is kept by the government's schemes
+  // (PHH, AAY): choosing some but not all of them shows those schemes'
+  // stock from the SCM data; card-only schemes (NPH, APL White, …) have no
+  // stock of their own.
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const stockSchemes = useMemo(() => {
+    const found = new Set<string>(scmSummary.map((r) => r.scheme));
+    for (const e of govEntries) for (const s of Object.keys(e.allotedByScheme ?? {})) found.add(s);
+    if (found.size === 0) ["PHH", "AAY"].forEach((s) => found.add(s));
+    return orderedSchemes(Object.fromEntries(Array.from(found, (s) => [s, 1])));
+  }, [scmSummary, govEntries]);
+  const chosenStockSchemes = visibleSchemes.length === 0 ? stockSchemes : stockSchemes.filter((s) => visibleSchemes.includes(s));
+  const schemeMode = !aggregateMode && visibleSchemes.length > 0 && chosenStockSchemes.length > 0 && chosenStockSchemes.length < stockSchemes.length;
+  const noStockScheme = !aggregateMode && visibleSchemes.length > 0 && chosenStockSchemes.length === 0;
+
+  // The chosen schemes' stock per commodity, from the SCM summary; the
+  // allotment from the register's per-scheme split.
+  const schemeStock = useMemo(() => {
+    if (!schemeMode) return [];
+    const byKey = new Map<string, { key: string; name: string; unit: string; allotted: number; allottedByScheme: Record<string, number>; opening: number; received: number; distributed: number; closing: number }>();
+    for (const row of scmSummary) {
+      if (!chosenStockSchemes.includes(row.scheme)) continue;
+      const key = canonicalCommodity(row.commodity);
+      const item = inventoryItems.find((i) => canonicalCommodity(i.name) === key || i.txField === key);
+      const prev = byKey.get(key);
+      const allottedByScheme = Object.fromEntries(
+        Object.entries(govByCommodity.get(key)?.allottedByScheme ?? {}).filter(([s]) => chosenStockSchemes.includes(s))
+      );
+      byKey.set(key, {
+        key,
+        name: item?.name ?? row.commodity,
+        unit: item?.unit ?? govEntries.find((e) => canonicalCommodity(e.commodity) === key)?.unit ?? "",
+        allotted: Object.values(allottedByScheme).reduce((s, q) => s + q, 0),
+        allottedByScheme,
+        opening: (prev?.opening ?? 0) + (row.openingStock || 0),
+        received: (prev?.received ?? 0) + (row.receivedQty || 0),
+        distributed: (prev?.distributed ?? 0) + (row.distributedQty || 0),
+        closing: (prev?.closing ?? 0) + (row.closingStock || 0),
+      });
+    }
+    return Array.from(byKey.values());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schemeMode, scmSummary, chosenStockSchemes.join("|"), inventoryItems, govByCommodity, govEntries]);
+
   const itemSummaryCards = itemSummaries.length > 0 && (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {itemSummaries.map((s) => (
@@ -371,6 +418,7 @@ export default function InventoryPage() {
           <p className="text-sm text-gray-500 mt-1">
             {aggregateMode ? t("inventory.allDealers") : `FPS ${viewingDealer?.fpsId ?? settings.fpsId}`} · {monthLabel}
           </p>
+          {!aggregateMode && <SchemeFilterNote className="mt-1" />}
         </div>
         <div className="flex items-center gap-2">
           <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}
@@ -464,10 +512,76 @@ export default function InventoryPage() {
             </div>
           </>
         )
+      ) : schemeMode ? (
+        <>
+          {/* The chosen schemes' stock, from the SCM data */}
+          <div className="card p-4 border-l-4 border-l-blue-500 text-sm">
+            <div className="font-medium text-gray-900">
+              {t("inventory.schemeStockTitle", { schemes: chosenStockSchemes.join(", ") })}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">{t("inventory.schemeStockSub")}</div>
+          </div>
+          {scmLoading ? (
+            <div className="card p-12 text-center text-gray-400">{t("common.loading")}</div>
+          ) : schemeStock.length === 0 ? (
+            <EmptyState icon="📦" title={t("inventory.noScmTitle")} description={t("inventory.noScmDesc")} />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {schemeStock.map((s) => (
+                  <StockTile key={s.key} name={s.name} unit={s.unit} source="register"
+                    opening={s.opening} received={s.received} distributed={s.distributed} closing={s.closing} />
+                ))}
+              </div>
+              <div className="card overflow-hidden">
+                <div className="px-5 py-4 border-b border-gray-100">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    {t("inventory.monthlyStockLedger")} — {chosenStockSchemes.join(", ")}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">{t("inventory.ledgerSub")}</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr>
+                        <Th left>{t("inventory.item")}</Th>
+                        <Th>{t("inventory.allotted")}</Th>
+                        <Th>{t("inventory.opening")}</Th>
+                        <Th>{t("inventory.received")}</Th>
+                        <Th>{t("inventory.distributed")}</Th>
+                        <Th>{t("inventory.closing")}</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {schemeStock.map((s) => (
+                        <tr key={s.key} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
+                          <td className="px-4 py-2.5"><ItemName name={s.name} unit={s.unit} /></td>
+                          <Num muted>
+                            {s.allotted ? formatNumber(s.allotted) : "—"}
+                            <SchemeSplit split={s.allottedByScheme} />
+                          </Num>
+                          <Num muted>{formatNumber(s.opening)}</Num>
+                          <Num>{formatNumber(s.received)}</Num>
+                          <Num>{formatNumber(s.distributed)}</Num>
+                          <Closing value={s.closing} />
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </>
       ) : inventoryItems.length === 0 ? (
         <EmptyState icon="📦" title={t("inventory.noItemsTitle")} description={t("inventory.noItemsDesc")} />
       ) : (
         <>
+          {noStockScheme && (
+            <div className="card p-4 border-l-4 border-l-amber-500 text-sm text-gray-700">
+              {t("inventory.noStockScheme", { schemes: visibleSchemes.join(", ") })}
+            </div>
+          )}
           {itemSummaryCards}
 
           <div className="card overflow-hidden">
@@ -593,7 +707,7 @@ export default function InventoryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {scmSummary.map((row) => (
+                    {scmSummary.filter((row) => !schemeMode || chosenStockSchemes.includes(row.scheme)).map((row) => (
                       <tr key={`${row.scheme}-${row.commodity}`} className="border-b border-gray-100 last:border-0">
                         <td className="px-4 py-2.5 font-medium text-gray-800">{row.scheme}</td>
                         <td className="px-4 py-2.5 text-gray-700">{row.commodity}</td>
