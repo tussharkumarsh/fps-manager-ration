@@ -64,7 +64,16 @@ function Tag({ tone, children }: { tone: "green" | "amber" | "gray" | "blue"; ch
  * One shop at a glance: name, contact and four key figures. The full
  * government report, beneficiary file and activity open under "Show details".
  */
-export function ShopCard({ d, onEdit, readOnly }: { d: ShopCardData; onEdit?: () => void; readOnly: boolean }) {
+export function ShopCard({ d, onEdit, readOnly, schemes }: {
+  d: ShopCardData;
+  onEdit?: () => void;
+  readOnly: boolean;
+  /**
+   * Only these of the government's two schemes were chosen in Profile: the
+   * card and unit figures are theirs. Unset shows the whole shop.
+   */
+  schemes?: ("AAY" | "PHH")[];
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { saved, portal, report, upload } = d;
@@ -76,8 +85,15 @@ export function ShopCard({ d, onEdit, readOnly }: { d: ShopCardData; onEdit?: ()
     ? `https://www.google.com/maps?q=${portal.latitude},${portal.longitude}` : "";
   const f = upload?.footer;
 
-  const cards = first(report?.counts.total.rcs, f?.totalCards, upload?.cards, portal?.totalCards);
-  const members = first(report?.counts.total.units, f?.totalMembers, upload?.members);
+  const split = schemes && schemes.length > 0 ? schemes : null;
+  const sumOf = (pick: (s: "AAY" | "PHH") => number | null | undefined) =>
+    split!.reduce((sum, s) => sum + (pick(s) ?? 0), 0);
+  const reportCards = report ? (split ? sumOf((s) => report.counts[s === "AAY" ? "aay" : "phh"].rcs) : report.counts.total.rcs) : null;
+  const reportUnits = report ? (split ? sumOf((s) => report.counts[s === "AAY" ? "aay" : "phh"].units) : report.counts.total.units) : null;
+  const uploadCards = upload ? (split ? sumOf((s) => (s === "AAY" ? upload.aayCards : upload.phhCards)) : first(f?.totalCards, upload.cards)) : null;
+  // The file and the portal give no per-scheme members or card count.
+  const cards = first(reportCards, uploadCards, split ? null : portal?.totalCards);
+  const members = first(reportUnits, split ? null : first(f?.totalMembers, upload?.members));
   const hasInfo = Boolean(report?.licenseNo || report?.shopType || report?.shopNo || saved?.address || saved?.notes || saved?.altMobile);
 
   return (
@@ -172,15 +188,15 @@ export function ShopCard({ d, onEdit, readOnly }: { d: ShopCardData; onEdit?: ()
             {report ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Stat label={t("otherShops.cards")}>
-                  {n(report.counts.total.rcs)}
+                  {n(reportCards)}
                   <span className="block text-[11px] font-normal text-gray-500">AAY {n(report.counts.aay.rcs)} · PHH {n(report.counts.phh.rcs)}</span>
                 </Stat>
                 <Stat label={t("otherShops.units")}>
-                  {n(report.counts.total.units)}
+                  {n(reportUnits)}
                   <span className="block text-[11px] font-normal text-gray-500">AAY {n(report.counts.aay.units)} · PHH {n(report.counts.phh.units)}</span>
                 </Stat>
-                <Stat label="*M1ANARC">{n(report.counts.total.m1anarc)}</Stat>
-                <Stat label="*ANAM">{n(report.counts.total.anam)}</Stat>
+                <Stat label="*M1ANARC">{n(split ? sumOf((s) => report.counts[s === "AAY" ? "aay" : "phh"].m1anarc) : report.counts.total.m1anarc)}</Stat>
+                <Stat label="*ANAM">{n(split ? sumOf((s) => report.counts[s === "AAY" ? "aay" : "phh"].anam) : report.counts.total.anam)}</Stat>
               </div>
             ) : (
               <div className="text-xs text-gray-400">{t("otherShops.noReport")}</div>
@@ -192,7 +208,7 @@ export function ShopCard({ d, onEdit, readOnly }: { d: ShopCardData; onEdit?: ()
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <Stat label={t("otherShops.cards")}>
-                    {n(f.totalCards ?? upload.cards)}
+                    {n(uploadCards)}
                     <span className="block text-[11px] font-normal text-gray-500">AAY {n(upload.aayCards)} · PHH {n(upload.phhCards)}</span>
                   </Stat>
                   <Stat label={t("customers.hof")}>

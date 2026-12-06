@@ -7,7 +7,10 @@ import { useOtherShops } from "@/store/useOtherShops";
 import { ShopDialog } from "@/components/otherShops/ShopDialog";
 import { ShopCard, type ShopCardData } from "@/components/otherShops/ShopCard";
 import { useBeneficiaryImports } from "@/hooks/useBeneficiaryImports";
-import { homeFpsOf } from "@/lib/otherShops";
+import { homeFpsOf, seenOtherShops } from "@/lib/otherShops";
+import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 import { relevantShopIds } from "@/lib/shopCards";
 import { myCustomers } from "@/lib/familySummary";
 import { masterCountsBySource } from "@/lib/fpsSummary";
@@ -44,6 +47,28 @@ export default function OtherShopsPage() {
 
   const { imports } = useBeneficiaryImports(viewingDealer?.fpsId, !aggregateMode);
 
+  // Schemes picked in Profile: families, transactions and master counts are
+  // for those cards only. The list of shops itself stays whole.
+  const { schemes: visibleSchemes } = useSchemePrefs();
+  const schemeTxns = useMemo(
+    () => transactionsInSchemes(transactions, customers, visibleSchemes),
+    [transactions, customers, visibleSchemes]
+  );
+  const schemeCustomers = useMemo(
+    () => customers.filter((c) => inVisibleSchemes(c, visibleSchemes)),
+    [customers, visibleSchemes]
+  );
+  const schemeSeen = useMemo(
+    () => (visibleSchemes.length === 0 ? seen : seenOtherShops(schemeTxns, customers, ownFps || undefined)),
+    [visibleSchemes, seen, schemeTxns, customers, ownFps]
+  );
+  // The government's figures are split into AAY and PHH only: follow the
+  // choice when it picks just one of them.
+  const govSchemes = useMemo(() => {
+    const picked = (["AAY", "PHH"] as const).filter((s) => visibleSchemes.includes(s));
+    return picked.length === 1 ? [...picked] : undefined;
+  }, [visibleSchemes]);
+
   // Shops related to this dealer — the only ones a shop report is kept for.
   const relevant = useMemo(
     () => relevantShopIds({
@@ -66,20 +91,22 @@ export default function OtherShopsPage() {
   const ownActivity = useMemo(() => {
     let txns = 0;
     let last = "";
-    for (const tx of transactions) {
+    for (const tx of schemeTxns) {
       if (homeFpsOf(tx)) continue;
       txns++;
       if (tx.date > last) last = tx.date;
     }
-    return { families: myCustomers(customers, transactions, ownFps).length, transactions: txns, lastDate: last };
-  }, [transactions, customers, ownFps]);
+    const mine = myCustomers(customers, transactions, ownFps);
+    const families = mine.filter((c) => inVisibleSchemes(c, visibleSchemes)).length;
+    return { families, transactions: txns, lastDate: last };
+  }, [schemeTxns, transactions, customers, visibleSchemes, ownFps]);
 
   // One card per shop: own shop first, then every other related shop.
   const cards = useMemo<ShopCardData[]>(() => {
     const savedMap = new Map(shops.map((x) => [x.shopFpsId, x]));
-    const seenMap = new Map(seen.map((x) => [x.shopFpsId, x]));
+    const seenMap = new Map(schemeSeen.map((x) => [x.shopFpsId, x]));
     const uploadMap = new Map(imports.map((i) => [i.sourceFpsId, i]));
-    const master = masterCountsBySource(customers, imports, ownFps);
+    const master = masterCountsBySource(schemeCustomers, imports, ownFps);
     const others = Array.from(relevant)
       .filter((id) => id !== ownFps)
       .map((id) => {
@@ -98,7 +125,7 @@ export default function OtherShopsPage() {
       upload: uploadMap.get(ownFps), master: master.get(ownFps),
     };
     return ownFps ? [own, ...others] : others;
-  }, [relevant, ownFps, seen, shops, directory, profiles, imports, customers, ownActivity]);
+  }, [relevant, ownFps, schemeSeen, shops, directory, profiles, imports, schemeCustomers, ownActivity]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -215,6 +242,7 @@ export default function OtherShopsPage() {
         <div className="max-w-2xl">
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("otherShops.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">{t("otherShops.subtitle")}</p>
+          <SchemeFilterNote className="mt-1" />
         </div>
         {!readOnly && (
           <button onClick={() => setEditing("")} className="btn-primary">+ {t("otherShops.addShop")}</button>
@@ -313,11 +341,11 @@ export default function OtherShopsPage() {
         <div className="card p-10 text-center text-sm text-gray-400">{t("otherShops.noShops")}</div>
       ) : (
         <div className="space-y-4">
-          {showOwn && ownCard && <ShopCard d={ownCard} readOnly={readOnly} />}
+          {showOwn && ownCard && <ShopCard d={ownCard} readOnly={readOnly} schemes={govSchemes} />}
           {shownOthers.length > 0 && (
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {shownOthers.map((c) => (
-                <ShopCard key={c.fps} d={c} readOnly={readOnly} onEdit={() => setEditing(c.fps)} />
+                <ShopCard key={c.fps} d={c} readOnly={readOnly} schemes={govSchemes} onEdit={() => setEditing(c.fps)} />
               ))}
             </div>
           )}
