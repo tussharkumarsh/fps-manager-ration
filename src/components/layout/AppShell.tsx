@@ -26,11 +26,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <Sidebar mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       {menuOpen && (
-        <div className="no-print fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setMenuOpen(false)} aria-hidden />
+        <div className="no-print fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Phone top bar: the sidebar is hidden there and opens from this button. */}
-        <header className="no-print flex items-center gap-2 border-b border-black/10 bg-[#f5f5f7]/90 px-3 py-2 backdrop-blur-xl md:hidden">
+        {/* Phone/tablet top bar: the sidebar is hidden there and opens from this button. */}
+        <header className="no-print flex items-center gap-2 border-b border-black/10 bg-[#f5f5f7]/90 px-3 py-2 backdrop-blur-xl lg:hidden">
           <button
             onClick={() => setMenuOpen(true)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-apple-label hover:bg-black/5"

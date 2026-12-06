@@ -13,8 +13,8 @@ import NavIcon from "./NavIcon";
 type NavItem = { href: string; label: string; icon: string };
 
 /**
- * Desktop: a fixed column that can shrink to icons.
- * Phone (below md): hidden off-screen and opened as a drawer from the top bar.
+ * Desktop and tablet landscape: a fixed column that can shrink to icons.
+ * Phone and tablet portrait (below lg): hidden off-screen and opened as a drawer from the top bar.
  */
 export default function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
@@ -74,9 +74,9 @@ export default function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: 
     <aside
       className={cn(
         "no-print flex flex-col border-r border-black/10 transition-all duration-200 flex-shrink-0",
-        "fixed inset-y-0 left-0 z-40 w-72 bg-[#f5f5f7] shadow-xl md:static md:z-auto md:translate-x-0 md:bg-[#f5f5f7]/80 md:shadow-none md:backdrop-blur-xl",
+        "fixed inset-y-0 left-0 z-40 w-72 bg-[#f5f5f7] shadow-xl lg:static lg:z-auto lg:translate-x-0 lg:bg-[#f5f5f7]/80 lg:shadow-none lg:backdrop-blur-xl",
         mobileOpen ? "translate-x-0" : "-translate-x-full",
-        desktopOpen ? "md:w-60" : "md:w-16"
+        desktopOpen ? "lg:w-60" : "lg:w-16"
       )}
     >
       {/* Header */}
@@ -89,7 +89,7 @@ export default function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: 
         )}
         <button
           onClick={toggleSidebar}
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-apple-secondary transition-colors hover:bg-black/5 md:flex"
+          className="hidden h-7 w-7 items-center justify-center rounded-md text-apple-secondary transition-colors hover:bg-black/5 lg:flex"
           aria-label={desktopOpen ? t("sidebar.collapse") : t("sidebar.expand")}
           title={desktopOpen ? t("sidebar.collapse") : t("sidebar.expand")}
         >
@@ -97,7 +97,7 @@ export default function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: 
         </button>
         <button
           onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-apple-secondary transition-colors hover:bg-black/5 md:hidden"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-apple-secondary transition-colors hover:bg-black/5 lg:hidden"
           aria-label={t("sidebar.closeMenu")}
         >
           <NavIcon name="close" className="h-5 w-5" />
@@ -152,7 +152,7 @@ export default function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: 
                     aria-current={isActive ? "page" : undefined}
                     title={item.label}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg py-2.5 text-[14px] font-medium md:py-2 md:text-[13px] transition-colors duration-150",
+                      "flex items-center gap-3 rounded-lg py-2.5 text-[14px] font-medium lg:py-2 lg:text-[13px] transition-colors duration-150",
                       sidebarOpen ? "px-3" : "justify-center px-0",
                       isActive
                         ? "bg-white text-blue-700 shadow-sm"
