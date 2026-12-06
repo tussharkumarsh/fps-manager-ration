@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { useStore } from "@/store/useStore";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+import DealerSchemes from "@/components/dealers/DealerSchemes";
 
 interface DealerProfile {
   fpsId: string;
@@ -16,6 +17,8 @@ interface DealerProfile {
   role: "dealer" | "admin";
   createdAt: string;
   active: boolean;
+  /** Schemes the account shows; none means every scheme. */
+  visibleSchemes?: string[];
 }
 
 type ClearScope = "transactions" | "customers" | "inventory" | "all";
@@ -47,6 +50,8 @@ export default function DealersPage() {
 
   // The dealer whose "Manage data" panel is open.
   const [manageFpsId, setManageFpsId] = useState<string | null>(null);
+  // The dealer whose scheme choice is open.
+  const [schemesFpsId, setSchemesFpsId] = useState<string | null>(null);
   const [clearBusyScope, setClearBusyScope] = useState<ClearScope | null>(null);
 
   const isAdmin = session?.role === "admin";
@@ -98,6 +103,7 @@ export default function DealersPage() {
 
   const startEdit = (dealer: DealerProfile) => {
     setManageFpsId(null);
+    setSchemesFpsId(null);
     setEditingFpsId(dealer.fpsId);
     setEditForm({
       distCode: dealer.distCode,
@@ -287,6 +293,8 @@ export default function DealersPage() {
             const isSelf = d.fpsId === session?.fpsId;
             const isEditing = editingFpsId === d.fpsId;
             const managing = manageFpsId === d.fpsId;
+            const choosingSchemes = schemesFpsId === d.fpsId;
+            const schemes = d.visibleSchemes ?? [];
             const msg = rowMessage?.fpsId === d.fpsId ? rowMessage : null;
             return (
               <li key={d.fpsId} className={cn("px-5 py-4", !d.active && "bg-gray-50/60")}>
@@ -312,6 +320,16 @@ export default function DealersPage() {
                     <div className="mt-0.5 text-xs text-gray-500">
                       @{d.username} · <span className="font-mono">FPS {d.fpsId}</span> · {t("dealers.districtCode")} <span className="font-mono">{d.distCode}</span>
                     </div>
+                    {d.role === "dealer" && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-gray-500">
+                        <span>{t("dealers.schemes")}:</span>
+                        {schemes.length === 0 ? (
+                          <span className="text-gray-400">{t("profile.schemesAll")}</span>
+                        ) : (
+                          schemes.map((s) => <Tag key={s} className="bg-gray-100 text-gray-700">{s}</Tag>)
+                        )}
+                      </div>
+                    )}
                   </div>
                   {/* Actions */}
                   {!isEditing && (
@@ -324,8 +342,16 @@ export default function DealersPage() {
                       {!isSelf && (
                         <button onClick={() => startEdit(d)} className="btn-secondary text-xs px-3 py-1.5">{t("common.edit")}</button>
                       )}
+                      {d.role === "dealer" && (
+                        <button onClick={() => { setSchemesFpsId(choosingSchemes ? null : d.fpsId); setManageFpsId(null); }}
+                          aria-expanded={choosingSchemes}
+                          className={cn("rounded-full px-3 py-1.5 text-xs font-medium transition",
+                            choosingSchemes ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100")}>
+                          {t("dealers.schemes")} {choosingSchemes ? "▴" : "▾"}
+                        </button>
+                      )}
                       {(d.role === "dealer" || !isSelf) && (
-                        <button onClick={() => { setManageFpsId(managing ? null : d.fpsId); setRowMessage(null); }}
+                        <button onClick={() => { setManageFpsId(managing ? null : d.fpsId); setSchemesFpsId(null); setRowMessage(null); }}
                           aria-expanded={managing}
                           className={cn("rounded-full px-3 py-1.5 text-xs font-medium transition",
                             managing ? "bg-red-50 text-red-700" : "text-gray-500 hover:bg-gray-100")}>
@@ -374,6 +400,11 @@ export default function DealersPage() {
                       <button onClick={() => setEditingFpsId(null)} className="btn-secondary">{t("common.cancel")}</button>
                     </div>
                   </div>
+                )}
+
+                {/* Scheme choice */}
+                {choosingSchemes && !isEditing && (
+                  <DealerSchemes fpsId={d.fpsId} name={d.displayName || d.username} saved={schemes} onSaved={loadDealers} />
                 )}
 
                 {/* Manage data: every destructive action, each explained */}
