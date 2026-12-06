@@ -144,9 +144,8 @@ export default function SettingsPage() {
               <div className="text-xs text-gray-500">{x.label}</div>
               <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{x.value.toLocaleString("en-IN")}</div>
               {x.inSchemes !== undefined && (
-                <div className="mt-1 text-xs text-gray-500">
-                  {t("sync.inYourSchemes", { schemes: visibleSchemes.join(", ") })}:{" "}
-                  <b className="font-mono text-gray-700">{x.inSchemes.toLocaleString("en-IN")}</b>
+                <div className="mt-1 text-xs text-gray-500 truncate" title={t("sync.inYourSchemes", { schemes: visibleSchemes.join(", ") })}>
+                  {visibleSchemes.join(", ")}: <b className="font-mono text-gray-700">{x.inSchemes.toLocaleString("en-IN")}</b>
                 </div>
               )}
             </div>

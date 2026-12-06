@@ -66,16 +66,19 @@ export default function SchemeChoice({ options, saved, onSave, compact }: {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button onClick={handleSave} disabled={busy || !changed} className="btn-primary">
-          {busy ? t("profile.schemesSaving") : t("profile.schemesSave")}
-        </button>
-        {message && (
-          <span className={cn("text-sm", message.ok ? "text-emerald-700" : "text-red-700")}>
-            {message.ok ? "✓" : "✕"} {message.text}
-          </span>
-        )}
-      </div>
+      {/* Nothing to choose and nothing saved: no Save button. */}
+      {(options.length > 0 || saved.length > 0) && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button onClick={handleSave} disabled={busy || !changed} className="btn-primary">
+            {busy ? t("profile.schemesSaving") : t("profile.schemesSave")}
+          </button>
+          {message && (
+            <span className={cn("text-sm", message.ok ? "text-emerald-700" : "text-red-700")}>
+              {message.ok ? "✓" : "✕"} {message.text}
+            </span>
+          )}
+        </div>
+      )}
     </>
   );
 }
