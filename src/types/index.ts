@@ -18,6 +18,8 @@ export interface Customer {
   name: string;
   lastDispatched?: string;
   scheme?: "PHH" | "AAY";
+  /** Scheme exactly as in the beneficiary file (AAY, PHH, NPH, ANNAPURNA, …). */
+  schemeName?: string;
   // Enrichment fields from the government "FPS Beneficiary Detail" export
   // (Ration Card No. in that file === srcNo here).
   sNo?: number;

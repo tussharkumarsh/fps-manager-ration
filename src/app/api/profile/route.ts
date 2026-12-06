@@ -13,6 +13,7 @@ export interface UserProfile {
   role: "dealer" | "admin";
   createdAt: string;
   active: boolean;
+  visibleSchemes?: string[];
 }
 
 export const GET = apiRoute(async (_req, session) => {

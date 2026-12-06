@@ -158,6 +158,7 @@ export function parseBeneficiaryFile(workbook: XLSX.WorkBook): {
         name,
         sNo: group.sNo,
         scheme: group.scheme === "AAY" || group.scheme === "PHH" ? group.scheme : undefined,
+        schemeName: group.scheme || undefined,
         areaType: group.areaType || undefined,
         status: st.status || undefined,
         statusCode: st.statusCode || undefined,

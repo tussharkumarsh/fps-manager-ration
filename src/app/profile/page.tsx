@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+import SchemePicker from "@/components/profile/SchemePicker";
 
 interface UserProfile {
   fpsId: string;
@@ -161,6 +162,9 @@ export default function ProfilePage() {
           </form>
         </div>
       </div>
+
+      {/* Which schemes Customer Master shows */}
+      <SchemePicker />
     </div>
   );
 }

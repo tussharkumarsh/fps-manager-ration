@@ -17,6 +17,9 @@ import { useOtherShops } from "@/store/useOtherShops";
 import { homeFpsOf, shopDisplayName } from "@/lib/otherShops";
 import { allDealersCustomers, hiddenFromMaster, isOwnCard, myCustomers } from "@/lib/familySummary";
 import { isNotInLatestFile, latestBySource } from "@/lib/fpsSummary";
+import { inVisibleSchemes, schemeOf } from "@/lib/schemes";
+import { useSchemePrefs } from "@/store/useSchemePrefs";
+import Link from "next/link";
 
 const PAGE_SIZE = 25;
 
@@ -49,6 +52,8 @@ export default function CustomersPage() {
   const readOnly = isAdmin;
   const showDealerColumn = isAdmin && !viewingDealer;
   const patchCustomer = usePatchCustomer();
+  // Schemes picked in Profile; empty = show every scheme.
+  const { schemes: visibleSchemes } = useSchemePrefs();
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -82,9 +87,14 @@ export default function CustomersPage() {
   // every count. Until transactions load there is nothing to check against,
   // so the full master shows. The admin's all-dealers view is every
   // dealer's list put together the same way.
-  const allCustomers = useMemo(
+  const registeredCustomers = useMemo(
     () => (showDealerColumn ? allDealersCustomers(masterCustomers, transactions) : myCustomers(masterCustomers, transactions, dealerFpsId)),
     [showDealerColumn, masterCustomers, transactions, dealerFpsId]
+  );
+  // Only the schemes picked in Profile are listed and counted.
+  const allCustomers = useMemo(
+    () => registeredCustomers.filter((c) => inVisibleSchemes(c, visibleSchemes)),
+    [registeredCustomers, visibleSchemes]
   );
   const hidden = showDealerColumn
     ? { count: 0, mode: "transactions" as const }
@@ -96,8 +106,8 @@ export default function CustomersPage() {
 
   // Cards from another FPS's beneficiary file: kept for names, never counted.
   const otherFpsCards = useMemo(
-    () => (showDealerColumn ? [] : masterCustomers.filter((c) => !isOwnCard(c, dealerFpsId))),
-    [showDealerColumn, masterCustomers, dealerFpsId]
+    () => (showDealerColumn ? [] : masterCustomers.filter((c) => !isOwnCard(c, dealerFpsId) && inVisibleSchemes(c, visibleSchemes))),
+    [showDealerColumn, masterCustomers, dealerFpsId, visibleSchemes]
   );
   // Own cards (that took ration) missing from their FPS's latest uploaded file.
   const notInLatestCards = useMemo(() => {
@@ -109,7 +119,8 @@ export default function CustomersPage() {
   // from their transactions: other shops' cards (portability names another
   // FPS), and this shop's own cards missing from the master ("Self").
   const { otherShopFamilies, unlistedCards } = useMemo(() => {
-    const master = new Set(allCustomers.map((c) => c.srcNo));
+    // Every registered card counts as "in the master", whatever its scheme.
+    const master = new Set(registeredCustomers.map((c) => c.srcNo));
     // Another FPS's uploaded file may hold the card: its name, members and
     // file details come from there (transactions carry no name).
     const fullCard = new Map(masterCustomers.map((c) => [c.srcNo, c]));
@@ -129,8 +140,9 @@ export default function CustomersPage() {
       (latestHomeFps(allTxnsBySrcNo.get(srcNo) ?? txns) ? other : unlisted).push(row);
     }
     const bySrc = (a: Customer, b: Customer) => a.srcNo.localeCompare(b.srcNo);
-    return { otherShopFamilies: other.sort(bySrc), unlistedCards: unlisted.sort(bySrc) };
-  }, [allCustomers, masterCustomers, txnsBySrcNo, allTxnsBySrcNo]);
+    const shown = (rows: (Customer & { notInMaster: true })[]) => rows.filter((c) => inVisibleSchemes(c, visibleSchemes)).sort(bySrc);
+    return { otherShopFamilies: shown(other), unlistedCards: shown(unlisted) };
+  }, [registeredCustomers, masterCustomers, txnsBySrcNo, allTxnsBySrcNo, visibleSchemes]);
 
   const customers = useMemo<(Customer & { notInMaster?: boolean })[]>(() => {
     if (cardFilter === "active") return allCustomers.filter((c) => !c.disabled);
@@ -413,6 +425,12 @@ export default function CustomersPage() {
           ℹ️ {t(fileMode ? "customers.hiddenNotInFile" : "customers.hiddenNoTxn", { count: formatNumber(hidden.count) })}
         </p>
       )}
+      {visibleSchemes.length > 0 && (
+        <p className="text-xs text-gray-500">
+          {t("customers.schemeFilterNote", { schemes: visibleSchemes.join(", ") })} ·{" "}
+          <Link href="/profile" className="font-medium text-blue-600 hover:underline">{t("customers.schemeFilterChange")}</Link>
+        </p>
+      )}
 
       {/* Customer list */}
       {customers.length === 0 && cardFilter === "all" ? (
@@ -510,14 +528,14 @@ export default function CustomersPage() {
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {readOnly || c.notInMaster ? (
-                            c.scheme ? <Badge text={c.scheme} /> : <span className="text-xs text-gray-400">{t("customers.otherScheme")}</span>
+                            schemeOf(c) ? <Badge text={schemeOf(c)} /> : <span className="text-xs text-gray-400">{t("customers.otherScheme")}</span>
                           ) : (
                             <select
                               value={c.scheme || ""}
                               onChange={(e) => patchCustomer(c.srcNo, { scheme: e.target.value } as Partial<Customer>)}
-                              className="input-field text-xs py-1 w-20"
+                              className="input-field text-xs py-1 w-28"
                             >
-                              <option value="">{t("customers.otherScheme")}</option>
+                              <option value="">{c.schemeName && c.schemeName !== "PHH" && c.schemeName !== "AAY" ? c.schemeName : t("customers.otherScheme")}</option>
                               <option value="PHH">PHH</option>
                               <option value="AAY">AAY</option>
                             </select>
