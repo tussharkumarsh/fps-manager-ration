@@ -152,11 +152,18 @@ export default function DashboardPage() {
   const schemeData = useMemo(
     () => {
       const by = families.servedByScheme.by;
-      // Every scheme served (PHH, AAY, APL White, …); PHH and AAY stay even at 0.
-      return orderedSchemes({ PHH: 0, AAY: 0 }, by).map((name) => ({ name, value: by[name] ?? 0 }));
+      // Every scheme served (PHH, AAY, APL White, …). PHH and AAY stay even
+      // at 0, or with a choice in Profile, the chosen schemes do.
+      const base = Object.fromEntries((visibleSchemes.length > 0 ? visibleSchemes : ["PHH", "AAY"]).map((x) => [x, 0]));
+      return orderedSchemes(base, by).map((name) => ({ name, value: by[name] ?? 0 }));
     },
-    [families]
+    [families, visibleSchemes]
   );
+
+  // A PHH/AAY line shows unless a Profile choice leaves it out and it is
+  // empty (cards like APL White can be sold under PHH, so keep real data).
+  const showLine = (scheme: string, key: "phh" | "aay") =>
+    visibleSchemes.length === 0 || visibleSchemes.includes(scheme) || chartData.some((d) => (d[key] ?? 0) > 0);
 
   const authData = useMemo(
     () => [
@@ -303,8 +310,12 @@ export default function DashboardPage() {
                 <YAxis {...axis} />
                 <Tooltip {...tip} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="phh" stroke="#2563eb" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="aay" stroke="#d97706" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
+                {showLine("PHH", "phh") && (
+                  <Line type="monotone" dataKey="phh" stroke="#2563eb" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
+                )}
+                {showLine("AAY", "aay") && (
+                  <Line type="monotone" dataKey="aay" stroke="#d97706" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
+                )}
               </LineChart>
             )}
           </ResponsiveContainer>
