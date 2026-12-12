@@ -12,6 +12,7 @@ import { allDealersCustomers, myCustomers } from "@/lib/familySummary";
 import { MultiTransactionReport } from "@/components/reports/MultiTransactionReport";
 import { PendingListTab } from "@/components/reports/PendingListTab";
 import { GoshwaraTab } from "@/components/reports/GoshwaraTab";
+import { MachineDistributionTab } from "@/components/reports/MachineDistributionTab";
 import { MonthlyDatesTab } from "@/components/reports/MonthlyDatesTab";
 import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
@@ -216,6 +217,7 @@ export default function ReportsPage() {
     { id: "scheme", label: t("reports.schemeWise"), desc: t("reports.descScheme") },
     { id: "pending", label: t("reports.pendingList"), desc: t("reports.descPending") },
     { id: "goshwara", label: t("reports.goshwara"), desc: t("reports.descGoshwara") },
+    { id: "machine", label: t("reports.machineDistribution"), desc: t("reports.descMachine") },
     { id: "monthlyDates", label: t("reports.monthlyDates"), desc: t("reports.descMonthlyDates") },
     { id: "multiTxn", label: t("reports.multiTxn"), desc: t("reports.descMultiTxn") },
   ];
@@ -487,6 +489,17 @@ export default function ReportsPage() {
           scopedTransactions={scopedTransactions}
           monthStockTransactions={monthStockTransactions}
           customers={allCustomers}
+          monthFilter={monthFilter}
+          monthLabel={monthLabel}
+          scopeLabel={scopeLabel}
+          readOnly={readOnly}
+          aggregateMode={aggregateMode}
+          viewFpsId={viewingDealer?.fpsId}
+        />
+      )}
+
+      {reportType === "machine" && (
+        <MachineDistributionTab
           monthFilter={monthFilter}
           monthLabel={monthLabel}
           scopeLabel={scopeLabel}

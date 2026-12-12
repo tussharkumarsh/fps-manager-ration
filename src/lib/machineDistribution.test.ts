@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { machineMonth } from "./machineDistribution";
+
+const rec = (year: string, month: string, entries: Record<string, { opening?: number | null; allotted: number; distributed: number }>) => ({
+  year, month,
+  entries: Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, { opening: v.opening ?? null, ...v }])),
+});
+
+const pick = (rows: ReturnType<typeof machineMonth>, item: string) => rows.find((r) => r.item === item)!;
+
+test("first month uses the entered opening; closing = opening + allotted - distributed", () => {
+  const rows = machineMonth([rec("2026", "10", { wheat: { opening: 12.5, allotted: 3370, distributed: 3360.5 } })], "2026", "10");
+  assert.deepEqual(pick(rows, "wheat"), {
+    item: "wheat", unit: "Kg", opening: 12.5, openingCarried: false, allotted: 3370, distributed: 3360.5, closing: 22,
+  });
+  // Items not entered still show, at zero.
+  assert.deepEqual(pick(rows, "saree"), {
+    item: "saree", unit: "Pkts", opening: 0, openingCarried: false, allotted: 0, distributed: 0, closing: 0,
+  });
+});
+
+test("closing carries forward as the next months' opening, across years and gaps", () => {
+  const records = [
+    rec("2027", "1", { wheat: { opening: 999, allotted: 100, distributed: 50 } }),
+    rec("2026", "11", { wheat: { opening: 10, allotted: 100, distributed: 90.25 } }),
+  ];
+  // Dec 2026 isn't saved: it opens with November's closing.
+  const dec = pick(machineMonth(records, "2026", "12"), "wheat");
+  assert.equal(dec.opening, 19.75);
+  assert.equal(dec.openingCarried, true);
+  // January's own entered opening is ignored once an earlier month exists.
+  const jan = pick(machineMonth(records, "2027", "1"), "wheat");
+  assert.deepEqual({ opening: jan.opening, closing: jan.closing }, { opening: 19.75, closing: 69.75 });
+});
+
+test("an item first entered in a later month starts from its own opening", () => {
+  const records = [rec("2026", "10", { wheat: { opening: 0, allotted: 10, distributed: 10 } })];
+  const rows = machineMonth(records, "2026", "11", { sugar: { opening: 3, allotted: 95, distributed: 94 } });
+  assert.deepEqual({ opening: pick(rows, "sugar").opening, carried: pick(rows, "sugar").openingCarried, closing: pick(rows, "sugar").closing }, { opening: 3, carried: false, closing: 4 });
+  assert.equal(pick(rows, "wheat").openingCarried, true);
+});
+
+test("the form's unsaved figures replace the saved ones for that month", () => {
+  const records = [rec("2026", "11", { rice: { opening: 0, allotted: 100, distributed: 10 } })];
+  const rows = machineMonth(records, "2026", "11", { rice: { opening: 0, allotted: 100, distributed: 40 } });
+  assert.equal(pick(rows, "rice").closing, 60);
+});
