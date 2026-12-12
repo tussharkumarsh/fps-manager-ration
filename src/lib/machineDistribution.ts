@@ -17,6 +17,9 @@ export interface MachineRow {
   /** True when the opening is an earlier month's closing; false when it is entered for this month. */
   openingCarried: boolean;
   allotted: number;
+  permitNo: string;
+  /** "YYYY-MM-DD", or "" when not entered. */
+  permitDate: string;
   distributed: number;
   closing: number;
 }
@@ -57,6 +60,10 @@ export function machineMonth(
     const opening = round(openingCarried ? carried.get(key)! : e?.opening ?? 0);
     const allotted = round(e?.allotted || 0);
     const distributed = round(e?.distributed || 0);
-    return { item: key, unit, opening, openingCarried, allotted, distributed, closing: round(opening + allotted - distributed) };
+    return {
+      item: key, unit, opening, openingCarried, allotted,
+      permitNo: e?.permitNo ?? "", permitDate: e?.permitDate ?? "",
+      distributed, closing: round(opening + allotted - distributed),
+    };
   });
 }

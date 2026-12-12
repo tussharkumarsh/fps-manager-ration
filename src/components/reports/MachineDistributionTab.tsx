@@ -8,7 +8,8 @@ import { machineMonth, MACHINE_ITEMS, type MachineItemKey } from "@/lib/machineD
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { MachineDistribution, MachineDistributionEntries } from "@/types";
 
-type Field = "opening" | "allotted" | "distributed";
+type NumberField = "opening" | "allotted" | "distributed";
+type Field = NumberField | "permitNo" | "permitDate";
 type Draft = Record<MachineItemKey, Record<Field, string>>;
 
 const toDraft = (entries: MachineDistributionEntries | undefined): Draft =>
@@ -17,6 +18,8 @@ const toDraft = (entries: MachineDistributionEntries | undefined): Draft =>
     return [key, {
       opening: e?.opening === null || e?.opening === undefined ? "" : String(e.opening),
       allotted: e ? String(e.allotted) : "",
+      permitNo: e?.permitNo ?? "",
+      permitDate: e?.permitDate ?? "",
       distributed: e ? String(e.distributed) : "",
     }];
   })) as Draft;
@@ -25,8 +28,13 @@ const toEntries = (draft: Draft): MachineDistributionEntries =>
   Object.fromEntries(MACHINE_ITEMS.map(({ key }) => [key, {
     opening: draft[key].opening.trim() === "" ? null : Number(draft[key].opening) || 0,
     allotted: Number(draft[key].allotted) || 0,
+    permitNo: draft[key].permitNo.trim(),
+    permitDate: draft[key].permitDate,
     distributed: Number(draft[key].distributed) || 0,
   }]));
+
+/** "2026-11-03" -> "03-11-2026"; blank stays a dash. */
+const permitDateLabel = (iso: string) => (iso ? iso.split("-").reverse().join("-") : "—");
 
 /**
  * Reports → Machine Distribution: a hand-entered monthly summary per item
@@ -117,7 +125,7 @@ export function MachineDistributionTab({
     setStatus("idle");
   };
 
-  const input = (item: MachineItemKey, field: Field, label: string) => (
+  const input = (item: MachineItemKey, field: NumberField, label: string) => (
     <input
       type="number"
       min={0}
@@ -128,6 +136,17 @@ export function MachineDistributionTab({
       placeholder="0"
       aria-label={label}
       className="input-field w-28 ml-auto text-right font-mono py-1"
+    />
+  );
+
+  const textInput = (item: MachineItemKey, field: "permitNo" | "permitDate", label: string) => (
+    <input
+      type={field === "permitDate" ? "date" : "text"}
+      maxLength={field === "permitNo" ? 50 : undefined}
+      value={draft[item][field]}
+      onChange={(e) => setValue(item, field, e.target.value)}
+      aria-label={label}
+      className={`input-field ${field === "permitDate" ? "w-36" : "w-32"} py-1`}
     />
   );
 
@@ -158,6 +177,8 @@ export function MachineDistributionTab({
                   <th className="px-4 py-3 text-left font-semibold">{t("inventory.unit")}</th>
                   <th className="px-4 py-3 text-right font-semibold">{t("reports.machineOpening")}</th>
                   <th className="px-4 py-3 text-right font-semibold">{t("reports.machineAllotted")}</th>
+                  <th className="px-4 py-3 text-left font-semibold">{t("reports.permitNo")}</th>
+                  <th className="px-4 py-3 text-left font-semibold">{t("reports.permitDate")}</th>
                   <th className="px-4 py-3 text-right font-semibold">{t("reports.machineDistributed")}</th>
                   <th className="px-4 py-3 text-right font-semibold">{t("reports.machineClosing")}</th>
                 </tr>
@@ -177,6 +198,12 @@ export function MachineDistributionTab({
                       </td>
                       <td className={cell}>
                         {editing ? input(row.item, "allotted", `${name} ${t("reports.machineAllotted")}`) : formatNumber(row.allotted)}
+                      </td>
+                      <td className={`px-4 ${editing ? "py-2" : "py-3"} whitespace-nowrap`}>
+                        {editing ? textInput(row.item, "permitNo", `${name} ${t("reports.permitNo")}`) : row.permitNo || "—"}
+                      </td>
+                      <td className={`px-4 ${editing ? "py-2" : "py-3"} whitespace-nowrap`}>
+                        {editing ? textInput(row.item, "permitDate", `${name} ${t("reports.permitDate")}`) : permitDateLabel(row.permitDate)}
                       </td>
                       <td className={cell}>
                         {editing ? input(row.item, "distributed", `${name} ${t("reports.machineDistributed")}`) : formatNumber(row.distributed)}

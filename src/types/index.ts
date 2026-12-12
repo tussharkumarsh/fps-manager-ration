@@ -274,6 +274,10 @@ export interface GovStockRegisterEntry {
 export interface MachineDistributionItem {
   opening: number | null;
   allotted: number;
+  /** Permit issued with the allotment; "" (or absent, on months saved before it existed) when not entered. */
+  permitNo?: string;
+  /** Permit issue date, "YYYY-MM-DD"; "" or absent when not entered. */
+  permitDate?: string;
   distributed: number;
 }
 

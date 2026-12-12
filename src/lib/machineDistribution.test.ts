@@ -13,11 +13,11 @@ const pick = (rows: ReturnType<typeof machineMonth>, item: string) => rows.find(
 test("first month uses the entered opening; closing = opening + allotted - distributed", () => {
   const rows = machineMonth([rec("2026", "10", { wheat: { opening: 12.5, allotted: 3370, distributed: 3360.5 } })], "2026", "10");
   assert.deepEqual(pick(rows, "wheat"), {
-    item: "wheat", unit: "Kg", opening: 12.5, openingCarried: false, allotted: 3370, distributed: 3360.5, closing: 22,
+    item: "wheat", unit: "Kg", opening: 12.5, openingCarried: false, allotted: 3370, permitNo: "", permitDate: "", distributed: 3360.5, closing: 22,
   });
   // Items not entered still show, at zero.
   assert.deepEqual(pick(rows, "saree"), {
-    item: "saree", unit: "Pkts", opening: 0, openingCarried: false, allotted: 0, distributed: 0, closing: 0,
+    item: "saree", unit: "Pkts", opening: 0, openingCarried: false, allotted: 0, permitNo: "", permitDate: "", distributed: 0, closing: 0,
   });
 });
 
@@ -46,4 +46,14 @@ test("the form's unsaved figures replace the saved ones for that month", () => {
   const records = [rec("2026", "11", { rice: { opening: 0, allotted: 100, distributed: 10 } })];
   const rows = machineMonth(records, "2026", "11", { rice: { opening: 0, allotted: 100, distributed: 40 } });
   assert.equal(pick(rows, "rice").closing, 60);
+});
+
+test("each item keeps its own permit number and date", () => {
+  const rows = machineMonth([], "2026", "11", {
+    wheat: { opening: 0, allotted: 3370, permitNo: "PRM/114", permitDate: "2026-11-03", distributed: 0 },
+    rice: { opening: 0, allotted: 4340, permitNo: "PRM/115", permitDate: "2026-11-04", distributed: 0 },
+  });
+  assert.deepEqual([pick(rows, "wheat").permitNo, pick(rows, "wheat").permitDate], ["PRM/114", "2026-11-03"]);
+  assert.deepEqual([pick(rows, "rice").permitNo, pick(rows, "rice").permitDate], ["PRM/115", "2026-11-04"]);
+  assert.deepEqual([pick(rows, "sugar").permitNo, pick(rows, "sugar").permitDate], ["", ""]);
 });
