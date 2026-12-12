@@ -106,6 +106,13 @@ export default function ReportsPage() {
     if (toDate) result = result.filter((t) => dateOnly(t.date) <= toDate);
     return result;
   }, [transactions, monthFilter, fromDate, toDate]);
+  // The daily goshwara is a stock register: the shop's stock covers every
+  // scheme and every day of the month, so neither the Profile scheme choice
+  // nor the date range may leave days out of its running balance.
+  const monthStockTransactions = useMemo(
+    () => (monthFilter === "ALL" ? [] : allTransactions.filter((t) => rationMonth(t) === monthFilter)),
+    [allTransactions, monthFilter]
+  );
 
   const customerMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -478,6 +485,8 @@ export default function ReportsPage() {
       {reportType === "goshwara" && (
         <GoshwaraTab
           scopedTransactions={scopedTransactions}
+          monthStockTransactions={monthStockTransactions}
+          customers={allCustomers}
           monthFilter={monthFilter}
           monthLabel={monthLabel}
           scopeLabel={scopeLabel}
