@@ -347,3 +347,23 @@ export interface SyncRun {
   ok: boolean | null;
   detail: string;
 }
+
+/** One day of a shop's distribution, from the portal's public day-wise report. */
+export interface ShopActivityDay {
+  /** YYYY-MM-DD */
+  date: string;
+  /** "HH:mm:ss" of the day's last transaction ("" when unknown). */
+  lastTime: string;
+  /** Distinct ration cards served that day. */
+  cards: number;
+}
+
+/** A shop's distribution days for one allocation month, as stored. */
+export interface ShopMonthActivity {
+  shopFpsId: string;
+  year: string;
+  /** "1".."12" */
+  month: string;
+  days: ShopActivityDay[];
+  fetchedAt: string;
+}

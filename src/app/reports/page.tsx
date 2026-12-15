@@ -14,6 +14,7 @@ import { PendingListTab } from "@/components/reports/PendingListTab";
 import { GoshwaraTab } from "@/components/reports/GoshwaraTab";
 import { MachineDistributionTab } from "@/components/reports/MachineDistributionTab";
 import { MonthlyDatesTab } from "@/components/reports/MonthlyDatesTab";
+import { ShopActivityTab } from "@/components/reports/ShopActivityTab";
 import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
 import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
@@ -220,6 +221,7 @@ export default function ReportsPage() {
     { id: "machine", label: t("reports.machineDistribution"), desc: t("reports.descMachine") },
     { id: "monthlyDates", label: t("reports.monthlyDates"), desc: t("reports.descMonthlyDates") },
     { id: "multiTxn", label: t("reports.multiTxn"), desc: t("reports.descMultiTxn") },
+    { id: "shopActivity", label: t("reports.shopActivity"), desc: t("reports.descShopActivity") },
   ];
   const current = reports.find((r) => r.id === reportType) ?? reports[0];
 
@@ -253,8 +255,8 @@ export default function ReportsPage() {
           <TabGroup tabs={reports} active={reportType} onChange={setReportType} />
           <p className="-mt-3 text-xs text-gray-500">{current.desc}</p>
         </div>
-        {/* Monthly Dates picks its own months; the period filter doesn't apply there. */}
-        {reportType !== "monthlyDates" && (
+        {/* Monthly Dates and Shop Activity pick their own months; the period filter doesn't apply there. */}
+        {reportType !== "monthlyDates" && reportType !== "shopActivity" && (
           <div className="flex flex-wrap items-end gap-4 border-t border-gray-100 pt-4">
             <div>
               <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.month")}</div>
@@ -521,6 +523,8 @@ export default function ReportsPage() {
       {reportType === "monthlyDates" && (
         <MonthlyDatesTab customers={customers} transactions={transactions} monthOptions={monthOptions} />
       )}
+
+      {reportType === "shopActivity" && <ShopActivityTab aggregateMode={aggregateMode} />}
     </div>
   );
 }
