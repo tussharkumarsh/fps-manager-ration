@@ -1,8 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/apiFetch";
-import { withView } from "@/lib/viewParam";
 import { getMonthName, groupBy } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { SyncRun } from "@/types";
@@ -17,18 +14,11 @@ const NIGHT_MS = 8 * 3600_000;
 /**
  * The nightly auto-sync (from 23:00 IST, Vercel Cron) and how its recent jobs
  * ended: one line per job (transactions per month, SCM allotment), and the
- * re-check of past months' saved stock folded into one line.
+ * re-check of past months' saved stock folded into one line. `runs` comes from
+ * useSyncRuns (null while loading).
  */
-export function NightlySyncCard({ viewFpsId }: { viewFpsId?: string }) {
+export function NightlySyncCard({ runs }: { runs: SyncRun[] | null }) {
   const { t } = useTranslation();
-  const [runs, setRuns] = useState<SyncRun[] | null>(null);
-
-  useEffect(() => {
-    apiFetch(withView("/api/sync-runs", viewFpsId))
-      .then((r) => r.json())
-      .then((d) => setRuns(d.success ? d.runs : []))
-      .catch(() => setRuns([]));
-  }, [viewFpsId]);
 
   // The latest night only.
   const latest = runs && runs.length > 0 ? Date.parse(runs[0].startedAt) : 0;

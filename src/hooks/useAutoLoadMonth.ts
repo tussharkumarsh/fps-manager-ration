@@ -49,12 +49,14 @@ export function useAutoLoadMonth(month: string, year: string): AutoLoadInfo {
     lastKey.current = key;
 
     let cancelled = false;
+    let finished = false;
     setInfo((prev) => ({ ...prev, loading: true, error: undefined }));
 
     apiFetch(withView(`/api/transactions?month=${month}&year=${year}`, viewingFpsId))
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
+        finished = true;
         if (data.success) {
           addTransactions(data.transactions);
           setInfo({
@@ -69,11 +71,15 @@ export function useAutoLoadMonth(month: string, year: string): AutoLoadInfo {
       })
       .catch((err) => {
         if (cancelled) return;
+        finished = true;
         setInfo({ loading: false, error: err instanceof Error ? err.message : "Failed to load" });
       });
 
     return () => {
       cancelled = true;
+      // A load cut short (the effect re-ran, or React ran it twice in
+      // development) must start again, or "checking database…" stays forever.
+      if (!finished) lastKey.current = "";
     };
   }, [status, session?.fpsId, session?.role, month, year, viewingFpsId, isAdminAggregateView, addTransactions]);
 

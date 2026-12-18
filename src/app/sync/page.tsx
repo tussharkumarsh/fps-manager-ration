@@ -15,6 +15,8 @@ import { verifyColumns } from "@/lib/dailyCheck";
 import type { SyncLog, ScmSyncLog } from "@/types";
 import { MonthYearFields } from "@/components/sync/MonthYearFields";
 import { NightlySyncCard } from "@/components/sync/NightlySyncCard";
+import { useSyncRuns } from "@/hooks/useSyncRuns";
+import { latestScmRun } from "@/lib/syncRuns";
 import { transactionsInSchemes } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
 import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
@@ -184,6 +186,11 @@ export default function SyncPage() {
   // clear this can't be changed to fetch another dealer's data.
   const distCode = session?.distCode || "—";
   const fpsId = session?.fpsId || "—";
+  // The dealer's own sync runs on the server. They stand in for this browser's
+  // logs, which only hold syncs made here: an admin makes none, and a dealer
+  // on a new browser has none yet.
+  const syncRuns = useSyncRuns(viewingDealer?.fpsId);
+  const dealerScmRun = syncRuns ? latestScmRun(syncRuns) : null;
 
   const handleFetch = async () => {
     if (readOnly) return;
@@ -348,11 +355,30 @@ export default function SyncPage() {
               <span className="text-xs text-red-600" title={autoLoad.error}>{friendly(autoLoad.error)}</span>
             )}
           </div>
-          {syncLogs[0] && <div className="mt-2 text-xs text-gray-400">{t("sync.lastUpdated", { time: stamp(syncLogs[0].timestamp) })}</div>}
+          {!readOnly && syncLogs[0] && <div className="mt-2 text-xs text-gray-400">{t("sync.lastUpdated", { time: stamp(syncLogs[0].timestamp) })}</div>}
         </div>
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("sync.scmTitle")}</div>
-          {scmSyncLogs[0] ? (
+          {readOnly || !scmSyncLogs[0] ? (
+            readOnly && !viewingDealer ? (
+              <div className="mt-2 text-xs text-gray-400">—</div>
+            ) : syncRuns === null ? (
+              <div className="mt-2 text-xs text-gray-400">…</div>
+            ) : dealerScmRun ? (
+              <>
+                <div className="mt-1 text-sm font-medium text-gray-900">
+                  <span className={dealerScmRun.ok === true ? "text-emerald-600" : dealerScmRun.ok === false ? "text-red-600" : "text-gray-400"}>
+                    {dealerScmRun.ok === true ? "✓" : dealerScmRun.ok === false ? "✕" : "…"}
+                  </span>{" "}
+                  {getMonthName(Number(dealerScmRun.month))} {dealerScmRun.year}
+                </div>
+                <div className="mt-1 text-xs text-gray-500">{dealerScmRun.ok === null ? t("sync.nightlyUnfinished") : dealerScmRun.detail}</div>
+                <div className="mt-1 text-xs text-gray-400">{stamp(dealerScmRun.startedAt)}</div>
+              </>
+            ) : (
+              <div className="mt-2 text-xs text-gray-400">{t("sync.noScmSync")}</div>
+            )
+          ) : (
             <>
               <div className="mt-1 flex items-center gap-2">
                 <span className="text-2xl font-semibold font-mono text-gray-900">{scmSyncLogs[0].allotmentRows ?? 0}</span>
@@ -363,13 +389,11 @@ export default function SyncPage() {
                 {scmSyncLogs[0].status !== "success" && <span className="ml-1 text-red-600">· {scmSyncLogs[0].status}</span>}
               </div>
             </>
-          ) : (
-            <div className="mt-2 text-xs text-gray-400">{t("sync.noScmSync")}</div>
           )}
         </div>
       </div>
 
-      <NightlySyncCard viewFpsId={viewingDealer?.fpsId} />
+      <NightlySyncCard runs={syncRuns} />
 
       {/* Fetch from the portals */}
       <div className="card overflow-hidden">
@@ -377,7 +401,11 @@ export default function SyncPage() {
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-gray-900">{t("sync.portalCardTitle")}</h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              {t("sync.portalCardSub", { fps: fpsId, dist: distCode })}
+              {!readOnly
+                ? t("sync.portalCardSub", { fps: fpsId, dist: distCode })
+                : viewingDealer
+                  ? t("sync.portalCardSubViewing", { fps: viewingDealer.fpsId, dist: viewingDealer.distCode || "—" })
+                  : t("sync.portalCardSubAll")}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 w-full sm:w-72">
@@ -536,7 +564,8 @@ export default function SyncPage() {
       </div>
 
       {/* History: detail, folded away */}
-      {(syncLogs.length > 0 || scmSyncLogs.length > 0 || transactions.length > 0) && (
+      {/* This browser's own syncs: an admin makes none, and sees the dealer's in the nightly card. */}
+      {!readOnly && (syncLogs.length > 0 || scmSyncLogs.length > 0 || transactions.length > 0) && (
         <details className="card group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
             <div>
