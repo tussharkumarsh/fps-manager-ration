@@ -535,7 +535,7 @@ export default function ReportsPage() {
       )}
 
       {reportType === "monthlyDates" && (
-        <MonthlyDatesTab customers={customers} transactions={transactions} monthOptions={monthOptions} />
+        <MonthlyDatesTab customers={customers} transactions={transactions} monthOptions={monthOptions} showDealer={aggregateMode} />
       )}
 
       {reportType === "shopActivity" && <ShopActivityTab aggregateMode={aggregateMode} />}

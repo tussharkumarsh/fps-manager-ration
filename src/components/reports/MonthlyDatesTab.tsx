@@ -8,15 +8,18 @@ import { orderedSchemes, schemeCounts, schemeOf } from "@/lib/schemes";
 
 /**
  * Reports → Monthly Dates: one row per customer, one column per chosen
- * ration month, showing the date the customer collected in that month.
+ * ration month, showing the date the customer collected in that month. The
+ * admin's all-dealers view also names each card's dealer.
  */
 export function MonthlyDatesTab({
-  customers, transactions, monthOptions,
+  customers, transactions, monthOptions, showDealer,
 }: {
-  /** The dealer's active customers. */
-  customers: Customer[];
+  /** The dealer's active customers (every dealer's, in the admin's all-dealers view). */
+  customers: (Customer & { dealerName?: string; fpsId?: string })[];
   transactions: Transaction[];
   monthOptions: { value: string; label: string }[];
+  /** The admin's all-dealers view: a Dealer column says whose card each is. */
+  showDealer: boolean;
 }) {
   const { t } = useTranslation();
   // "ALL" or one scheme from the cards (PHH, AAY, NPH, …).
@@ -49,6 +52,8 @@ export function MonthlyDatesTab({
     const rows = customers
       .filter((c) => pivotScheme === "ALL" || schemeOf(c) === pivotScheme)
       .map((c) => ({
+        key: `${c.fpsId ?? ""}:${c.srcNo}`,
+        dealer: c.dealerName || c.fpsId || "",
         srcNo: c.srcNo,
         name: c.name,
         mobile: c.mobile,
@@ -110,6 +115,7 @@ export function MonthlyDatesTab({
           <thead>
             <tr className="table-head">
               <th className="px-2 py-1.5 text-left font-semibold">{t("reports.srNo")}</th>
+              {showDealer && <th className="px-2 py-1.5 text-left font-semibold">{t("customers.dealer")}</th>}
               <th
                 className="px-2 py-1.5 text-left font-semibold cursor-pointer select-none"
                 onClick={() =>
@@ -126,15 +132,16 @@ export function MonthlyDatesTab({
               <th className="px-2 py-1.5 text-right font-semibold">{t("reports.units")}</th>
               {effectivePivotMonths.map((ym, idx) => (
                 <th key={idx} className="px-2 py-1.5 text-right font-semibold">
-                  {ym ? getMonthName(parseInt(ym.split("-")[1], 10)) : "—"}
+                  {ym ? `${getMonthName(parseInt(ym.split("-")[1], 10))} ${ym.split("-")[0]}` : "—"}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {pivotRows.map((row, i) => (
-              <tr key={row.srcNo} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
+              <tr key={row.key} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
                 <td className="px-2 py-1 font-mono">{i + 1}</td>
+                {showDealer && <td className="px-2 py-1 whitespace-nowrap text-gray-600">{row.dealer || "—"}</td>}
                 <td className="px-2 py-1 font-mono">{row.srcNo}</td>
                 <td className="px-2 py-1">{row.name}</td>
                 <td className="px-2 py-1 font-mono text-gray-500">{row.mobile || "—"}</td>
