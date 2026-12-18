@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 
 import { PERSIST_VERSION, migratePersisted, persistedSlice } from "./persistedState";
 
-test("the browser keeps settings and logs, never the customer master", () => {
+test("the browser keeps settings, logs and the viewed dealer, never the customer master", () => {
+  const viewingDealer = { fpsId: "151209500212", distCode: "512", displayName: "D" };
   const saved = persistedSlice({
-    settings: { fpsId: "1" }, customers: [{ srcNo: "A" }], syncLogs: [1], scmSyncLogs: [2], lastSessionKey: "k", transactions: [3],
+    settings: { fpsId: "1" }, customers: [{ srcNo: "A" }], syncLogs: [1], scmSyncLogs: [2], lastSessionKey: "k", transactions: [3], viewingDealer,
   });
-  assert.deepEqual(Object.keys(saved).sort(), ["lastSessionKey", "scmSyncLogs", "settings", "syncLogs"]);
+  assert.deepEqual(Object.keys(saved).sort(), ["lastSessionKey", "scmSyncLogs", "settings", "syncLogs", "viewingDealer"]);
+  assert.deepEqual(saved.viewingDealer, viewingDealer);
 });
 
 test("an older saved state loses its customers when read back", () => {

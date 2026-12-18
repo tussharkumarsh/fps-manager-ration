@@ -5,18 +5,21 @@
  * server on every login (useLoadAllHistory), and with thousands of cards it
  * outgrows the browser's ~5 MB localStorage quota — a write past the quota
  * throws on every store update. Transactions are not kept either: the
- * database is their only source of truth.
+ * database is their only source of truth. The dealer an admin is viewing is
+ * kept, so a reload stays on that dealer; signing out or another account
+ * signing in clears it (useStore.syncSessionIdentity).
  */
 export const PERSIST_VERSION = 1;
 
 export function persistedSlice<
-  S extends { settings: unknown; syncLogs: unknown; scmSyncLogs: unknown; lastSessionKey: unknown },
+  S extends { settings: unknown; syncLogs: unknown; scmSyncLogs: unknown; lastSessionKey: unknown; viewingDealer: unknown },
 >(state: S) {
   return {
     settings: state.settings,
     syncLogs: state.syncLogs,
     scmSyncLogs: state.scmSyncLogs,
     lastSessionKey: state.lastSessionKey,
+    viewingDealer: state.viewingDealer,
   };
 }
 
