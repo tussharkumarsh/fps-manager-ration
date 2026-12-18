@@ -22,7 +22,11 @@ export const GET = apiRoute(async (req, session) => {
   return NextResponse.json({ success: true, ...data });
 });
 
+/** Saves the dealer's own figures. Admins only view a dealer's goshwara. */
 export const PUT = apiRoute(async (req, session) => {
+  if (session.role === "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { year, month, entries } = await req.json();
   if (!year || !month) {
     return NextResponse.json({ error: "year and month are required" }, { status: 400 });

@@ -196,7 +196,9 @@ export function GoshwaraTab({
         {manualUpdatedAt && <span className="no-print"> · {t("reports.lastSaved")}: {formatDate(manualUpdatedAt)}</span>}
       </p>
       {!manualEnabled ? (
-        <p className="text-sm text-center text-gray-500 py-8">{t("reports.selectMonthForManual")}</p>
+        <p className="text-sm text-center text-gray-500 py-8">
+          {aggregateMode ? t("reports.adminManualHint") : t("reports.selectMonthForManual")}
+        </p>
       ) : (
         <>
           <table className="w-full border-collapse text-sm">
