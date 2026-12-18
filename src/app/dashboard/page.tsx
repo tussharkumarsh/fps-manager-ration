@@ -194,8 +194,8 @@ export default function DashboardPage() {
       </div>
       {stock && (
         <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-3">
-          {/* Every commodity the saved data has for the period; one with nothing at all isn't sent. */}
-          {stock.filter((f) => f.allotted || f.opening || f.received || f.distributed || f.closing).map((f) => {
+          {/* Only commodities allotted, received or distributed in the period; one merely holding old stock (opening/closing only) isn't shown. */}
+          {stock.filter((f) => f.allotted || f.received || f.distributed).map((f) => {
             const key = f.name ? itemKey(f.name, f.unit) || f.key : f.key;
             return (
               <StockCard key={f.key} name={itemLabel(key, t)} unit={itemUnit(key) || normalizeUnit(f.unit || "")}
