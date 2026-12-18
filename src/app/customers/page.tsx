@@ -171,9 +171,16 @@ export default function CustomersPage() {
     return customers.map((c) => {
       const txns = txnsBySrcNo.get(c.srcNo) ?? [];
       const allTxns = allTxnsBySrcNo.get(c.srcNo) ?? [];
+      const homeFps = latestHomeFps(allTxns);
+      // A card from another FPS's uploaded file belongs to that shop, even
+      // before (or without) taking ration here.
+      const otherFps = !showDealerColumn && !isOwnCard(c, dealerFpsId);
       return {
         ...c,
-        homeFps: latestHomeFps(allTxns),
+        homeFps,
+        otherFps,
+        /** The shop the card belongs to: from its transactions, else its file; "" for this shop. */
+        shopFps: homeFps || (otherFps ? c.sourceFpsId ?? "" : ""),
         txnCount: txns.length,
         /** Per item key, whatever items the card took (see lib/commodities). */
         itemTotals: sumItems(txns),
@@ -182,7 +189,7 @@ export default function CustomersPage() {
         lastDispatched: lastDispatchedMonth(allTxns) || "—",
       };
     });
-  }, [customers, txnsBySrcNo, allTxnsBySrcNo]);
+  }, [customers, txnsBySrcNo, allTxnsBySrcNo, showDealerColumn, dealerFpsId]);
 
   const filtered = useMemo(() => {
     if (!search) return customerStats;
@@ -191,8 +198,8 @@ export default function CustomersPage() {
       (c) =>
         c.srcNo.toLowerCase().includes(q) ||
         c.name.toLowerCase().includes(q) ||
-        (!!c.homeFps &&
-          (c.homeFps.includes(q) || shopDisplayName(c.homeFps, shopsByFps, shopDirectory).toLowerCase().includes(q)))
+        (!!c.shopFps &&
+          (c.shopFps.includes(q) || shopDisplayName(c.shopFps, shopsByFps, shopDirectory).toLowerCase().includes(q)))
     );
   }, [customerStats, search, shopsByFps, shopDirectory]);
 
@@ -536,8 +543,8 @@ export default function CustomersPage() {
                               : <span className="text-gray-600">{c.status || "—"}</span>}
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap text-xs" onClick={(e) => e.stopPropagation()}>
-                          {c.homeFps
-                            ? <ShopTag fps={c.homeFps} className="text-cyan-800" />
+                          {c.shopFps
+                            ? <ShopTag fps={c.shopFps} className="text-cyan-800" />
                             : <span className="text-gray-400">{t("reports.ownShop")}</span>}
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -587,7 +594,8 @@ export default function CustomersPage() {
                                   className="text-emerald-600 hover:text-emerald-800 text-xs font-medium">
                                   {t("customers.enable")}
                                 </button>
-                              ) : (
+                              ) : c.otherFps ? null : (
+                                // Disabling marks this shop's own card inactive; another FPS's card isn't one.
                                 <button onClick={() => setDisableTarget(c)}
                                   className="text-gray-500 hover:text-amber-700 text-xs font-medium">
                                   {t("customers.disable")}
