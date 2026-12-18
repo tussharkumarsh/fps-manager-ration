@@ -575,6 +575,10 @@ export default function SyncPage() {
             <span className="text-xs text-gray-400 transition-transform group-open:rotate-180">▾</span>
           </summary>
           <div className="px-5 pb-5 space-y-5">
+            {/* The list holds this browser's own syncs; the nightly ones are in the card above. */}
+            {syncLogs.length === 0 && scmSyncLogs.length === 0 && (
+              <p className="text-xs text-gray-500">{t("sync.historyEmpty")}</p>
+            )}
             {syncLogs.length > 0 && (
               <div>
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t("sync.nightlyTransactions")}</h4>
