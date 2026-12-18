@@ -11,6 +11,7 @@ import { withView } from "@/lib/viewParam";
 import { monthsToBackfill, noAllocationMonths, currentIstYearMonth } from "@/lib/backfill";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { DayComparison } from "@/app/api/transactions/verify/route";
+import { verifyColumns } from "@/lib/dailyCheck";
 import type { SyncLog, ScmSyncLog } from "@/types";
 import { MonthYearFields } from "@/components/sync/MonthYearFields";
 import { NightlySyncCard } from "@/components/sync/NightlySyncCard";
@@ -21,19 +22,6 @@ import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
 /** The portal could not be reached (network/TLS failure, timeout or a 5xx). */
 const PORTAL_DOWN = /failed to reach epos|fetch failed|timeout|timed out|status 5\d\d/i;
 
-/** Table columns for the daily check: cards, then every commodity seen on either side. */
-function verifyColumns(days: DayComparison[]): string[] {
-  const names = new Set<string>();
-  for (const d of days) {
-    for (const side of [d.gov, d.ours]) Object.keys(side?.qty ?? {}).forEach((n) => names.add(n));
-  }
-  const order = ["Wheat", "Rice", "Sugar", "Jowar", "SAREE"];
-  const sorted = Array.from(names).sort((a, b) => {
-    const ia = order.indexOf(a), ib = order.indexOf(b);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
-  });
-  return ["cards", ...sorted];
-}
 
 export default function SyncPage() {
   const {
