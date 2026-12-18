@@ -10,19 +10,21 @@ import type { Customer, Transaction } from "@/types";
 /**
  * Reports → Pending List: the dealer's active customers who took nothing in
  * the period (the dashboard's "Not Taken"), with their last month of collection; a dealer can disable or
- * re-enable a card from here.
+ * re-enable a card from here. The admin's all-dealers view also names each card's dealer.
  */
 export function PendingListTab({
-  customers, scopedTransactions, transactions, monthLabel, readOnly,
+  customers, scopedTransactions, transactions, monthLabel, readOnly, showDealer,
 }: {
-  /** The dealer's active customers. */
-  customers: Customer[];
+  /** The dealer's active customers (every dealer's, in the admin's all-dealers view). */
+  customers: (Customer & { dealerName?: string; fpsId?: string })[];
   /** Transactions of the selected period. */
   scopedTransactions: Transaction[];
   /** Every loaded transaction (for "last dispatched"). */
   transactions: Transaction[];
   monthLabel: string;
   readOnly: boolean;
+  /** The admin's all-dealers view: a Dealer column says whose card each is. */
+  showDealer: boolean;
 }) {
   const { t } = useTranslation();
   const patchCustomer = usePatchCustomer();
@@ -62,6 +64,7 @@ export function PendingListTab({
           <thead>
             <tr className="table-head">
               <th className="px-4 py-3 text-left font-semibold">{t("reports.srNo")}</th>
+              {showDealer && <th className="px-4 py-3 text-left font-semibold">{t("customers.dealer")}</th>}
               <th className="px-4 py-3 text-left font-semibold">{t("transactions.srcNo")}</th>
               <th className="px-4 py-3 text-left font-semibold">{t("transactions.customerName")}</th>
               <th className="px-4 py-3 text-left font-semibold">{t("customers.mobile")}</th>
@@ -73,8 +76,9 @@ export function PendingListTab({
           </thead>
           <tbody>
             {pendingCustomers.map((c, i) => (
-              <tr key={c.srcNo} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
+              <tr key={`${c.fpsId ?? ""}:${c.srcNo}`} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
                 <td className="px-4 py-3 font-mono">{i + 1}</td>
+                {showDealer && <td className="px-4 py-3 whitespace-nowrap text-gray-600">{c.dealerName || c.fpsId || "—"}</td>}
                 <td className="px-4 py-3 font-mono">{c.srcNo}</td>
                 <td className="px-4 py-3">{c.name}</td>
                 <td className="px-4 py-3 font-mono text-gray-500">{c.mobile || "—"}</td>
@@ -102,7 +106,7 @@ export function PendingListTab({
             ))}
             {pendingCustomers.length === 0 && (
               <tr>
-                <td colSpan={readOnly ? 5 : 6} className="px-4 py-12 text-center text-gray-400">
+                <td colSpan={5 + (readOnly ? 0 : 1) + (showDealer ? 1 : 0)} className="px-4 py-12 text-center text-gray-400">
                   {t("customers.noRecordsFound")}
                 </td>
               </tr>

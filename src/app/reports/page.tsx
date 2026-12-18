@@ -495,6 +495,7 @@ export default function ReportsPage() {
           transactions={transactions}
           monthLabel={monthLabel}
           readOnly={readOnly}
+          showDealer={aggregateMode}
         />
       )}
 
