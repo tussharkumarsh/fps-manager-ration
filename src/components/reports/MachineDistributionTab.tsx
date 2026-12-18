@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { formatDate, formatNumber } from "@/lib/utils";
-import { machineItems, machineMonth, type MachineItemKey } from "@/lib/machineDistribution";
+import { distributedFromTransactions, machineItems, machineMonth, type MachineItemKey } from "@/lib/machineDistribution";
 import { itemKey, itemLabel, itemsIn } from "@/lib/commodities";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { GovStockRegisterEntry, MachineDistribution, MachineDistributionEntries, Transaction } from "@/types";
@@ -135,6 +135,15 @@ export function MachineDistributionTab({
     [enabled, records, year, month, items, editing, draft]
   );
 
+  // What the transactions say was handed out, offered while editing.
+  const fromTxns = useMemo(() => distributedFromTransactions(monthTransactions, items), [monthTransactions, items]);
+  const fillDistributed = () => {
+    setStatus("idle");
+    setDraft((prev) => Object.fromEntries(items.map((key) => [
+      key, { ...(prev[key] ?? blankRow()), distributed: String(fromTxns[key] ?? 0) },
+    ])) as Draft);
+  };
+
   const previousMonth = useMemo(() => {
     const target = Number(year) * 12 + Number(month);
     return records.filter((r) => Number(r.year) * 12 + Number(r.month) < target).at(-1);
@@ -255,7 +264,14 @@ export function MachineDistributionTab({
                         {editing ? textInput(row.item, "permitDate", `${name} ${t("reports.permitDate")}`) : permitDateLabel(row.permitDate)}
                       </td>
                       <td className={cell}>
-                        {editing ? input(row.item, "distributed", `${name} ${t("reports.machineDistributed")}`) : formatNumber(row.distributed)}
+                        {editing ? (
+                          <>
+                            {input(row.item, "distributed", `${name} ${t("reports.machineDistributed")}`)}
+                            <div className="mt-1 text-[11px] text-gray-400 font-sans">
+                              {t("reports.machineFromTxns", { qty: formatNumber(fromTxns[row.item] ?? 0) })}
+                            </div>
+                          </>
+                        ) : formatNumber(row.distributed)}
                       </td>
                       <td className={`px-4 py-3 text-right font-mono font-bold ${row.closing < 0 ? "text-red-600" : ""}`}>
                         {formatNumber(row.closing)}
@@ -276,6 +292,11 @@ export function MachineDistributionTab({
           <div className="no-print mt-4 flex items-center justify-end gap-3">
             {status === "saved" && <span className="text-xs text-green-600">✓ {t("reports.manualSaved")}</span>}
             {status === "error" && <span className="text-xs text-red-600">{t("reports.manualSaveFailed")}</span>}
+            {!readOnly && editing && rows.length > 0 && (
+              <button onClick={fillDistributed} disabled={status === "saving"} className="btn-secondary">
+                {t("reports.machineFillDistributed")}
+              </button>
+            )}
             {!readOnly && editing && saved && (
               <button onClick={cancel} disabled={status === "saving"} className="btn-secondary">{t("common.cancel")}</button>
             )}

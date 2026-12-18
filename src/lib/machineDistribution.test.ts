@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { machineItems, machineMonth } from "./machineDistribution";
+import { distributedFromTransactions, machineItems, machineMonth } from "./machineDistribution";
 
 const rec = (year: string, month: string, entries: Record<string, { opening?: number | null; allotted: number; distributed: number; permitNo?: string }>) => ({
   year, month,
@@ -67,4 +67,21 @@ test("rows are only items distributed or allotted that month — no fixed list, 
   // Sugar is allotted for November; saree only has an opening. "bajra" is new in the data.
   assert.deepEqual(machineItems(records, "2026", "11", ["rice", "bajra"]), ["rice", "sugar", "bajra"]);
   assert.deepEqual(machineItems([], "2026", "11", []), []);
+});
+
+test("distributedFromTransactions: sums each item over the month's transactions", () => {
+  const txs = [
+    { wheat: 6, rice: 8, jowar: 6 },
+    { wheat: 10.5, rice: 14, sugar: 0 },
+    { sugar: 3, extraItems: { saree: 1 } },
+    { wheat: 0.1 }, { wheat: 0.2 },
+  ];
+  assert.deepEqual(distributedFromTransactions(txs, ["wheat", "rice", "sugar", "jowar", "saree"]), {
+    wheat: 16.8, rice: 22, sugar: 3, jowar: 6, saree: 1,
+  });
+});
+
+test("distributedFromTransactions: an item with nothing given is 0, others left out", () => {
+  assert.deepEqual(distributedFromTransactions([{ wheat: 5, rice: 2 }], ["wheat", "sugar"]), { wheat: 5, sugar: 0 });
+  assert.deepEqual(distributedFromTransactions([], ["wheat"]), { wheat: 0 });
 });

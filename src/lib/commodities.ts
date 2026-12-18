@@ -45,7 +45,7 @@ export function normalizeUnit(unit: string): string {
   return u;
 }
 
-type ItemCarrier = Partial<Pick<Transaction, KnownItem | "extraItems">>;
+export type ItemCarrier = Partial<Pick<Transaction, KnownItem | "extraItems">>;
 
 /** Every quantity a transaction handed out, by item key; zero quantities left out. */
 export function txItems(t: ItemCarrier): Record<string, number> {

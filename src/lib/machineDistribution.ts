@@ -1,5 +1,5 @@
 import type { MachineDistribution, MachineDistributionEntries } from "@/types";
-import { itemUnit, sortItemKeys } from "@/lib/commodities";
+import { itemUnit, sortItemKeys, sumItems, type ItemCarrier } from "@/lib/commodities";
 
 /** An item key (see lib/commodities). */
 export type MachineItemKey = string;
@@ -35,6 +35,16 @@ function carriedClosings(records: Pick<MachineDistribution, "year" | "month" | "
     }
   }
   return carried;
+}
+
+/**
+ * What the month's transactions handed out of each item (every scheme: the
+ * shop's stock covers them all), to fill "Distributed to Customers" with.
+ * Items with nothing given come back as 0.
+ */
+export function distributedFromTransactions(txs: ItemCarrier[], items: MachineItemKey[]): Record<MachineItemKey, number> {
+  const totals = sumItems(txs);
+  return Object.fromEntries(items.map((key) => [key, round(totals[key] || 0)]));
 }
 
 /**
