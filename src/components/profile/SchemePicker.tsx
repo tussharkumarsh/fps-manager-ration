@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
-import { customerMasterCards } from "@/lib/familySummary";
+import { schemeChoiceCards } from "@/lib/familySummary";
 import { schemeCounts } from "@/lib/schemes";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import SchemeChoice from "@/components/schemes/SchemeChoice";
@@ -25,8 +25,7 @@ export default function SchemePicker() {
 
   const options = useMemo(() => {
     // The same cards Customer Master lists, so the counts match it.
-    const own = customerMasterCards(customers, transactions, dealerFpsId);
-    return schemeCounts(own.length > 0 ? own : customers, saved);
+    return schemeCounts(schemeChoiceCards(customers, transactions, dealerFpsId), saved);
   }, [customers, transactions, dealerFpsId, saved]);
 
   return (

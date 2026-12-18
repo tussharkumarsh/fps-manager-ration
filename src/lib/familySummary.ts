@@ -77,6 +77,20 @@ export function customerMasterCards<C extends Customer & { fpsId?: string }>(
 }
 
 /**
+ * The cards whose schemes a scheme choice offers (Profile, and Dealers →
+ * Schemes): those Customer Master lists, else, while that list is empty
+ * (nothing loaded or transacted yet), every card there is.
+ */
+export function schemeChoiceCards<C extends Customer & { fpsId?: string }>(
+  customers: C[],
+  transactions: Transaction[],
+  dealerFpsId: string | null
+): C[] {
+  const listed = customerMasterCards(customers, transactions, dealerFpsId);
+  return listed.length > 0 ? listed : customers;
+}
+
+/**
  * Own master cards left out of the dealer's list: in "file" mode those not
  * in his latest own file; in "transactions" mode those with no transaction.
  */

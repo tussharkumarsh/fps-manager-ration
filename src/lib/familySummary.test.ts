@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { allDealersCustomers, customerMasterCards, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
+import { allDealersCustomers, customerMasterCards, schemeChoiceCards, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
 import type { Customer, Transaction } from "@/types";
 
 /** A PHH/AAY-only count, with its per-scheme split (zero schemes left out). */
@@ -261,4 +261,16 @@ test("customerMasterCards: one dealer gives his own list, null gives every deale
   const txns = [sold("D2", "took")];
   assert.deepEqual(customerMasterCards(cards, txns, "D1").map((c) => c.srcNo), ["own"]);
   assert.deepEqual(customerMasterCards(cards, txns, null).map((c) => c.srcNo), ["own", "took"]);
+});
+
+test("schemeChoiceCards: a dealer without his own file offers only the cards he sold to", () => {
+  const card = (fpsId: string, srcNo: string) => ({ srcNo, name: srcNo, fpsId });
+  const sold = (fpsId: string, srcNo: string) => ({ fpsId, srcNo, date: "2026-11-01 10:00", portability: "Self" }) as Transaction;
+  const cards = [card("D2", "took"), card("D2", "never-took")];
+  assert.deepEqual(schemeChoiceCards(cards, [sold("D2", "took")], "D2").map((c) => c.srcNo), ["took"]);
+});
+
+test("schemeChoiceCards falls back to every card while Customer Master lists none", () => {
+  const cards = [{ srcNo: "x", name: "x", fpsId: "D2", sourceFpsId: "D9" }];
+  assert.deepEqual(schemeChoiceCards(cards, [], "D2").map((c) => c.srcNo), ["x"]);
 });
