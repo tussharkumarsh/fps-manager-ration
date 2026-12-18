@@ -287,6 +287,17 @@ export interface MachineDistribution {
   updatedAt: string;
 }
 
+/** Daily goshwara: the month's start stock per item key, as the dealer corrected and saved it. */
+export type GoshwaraStartEntries = Record<string, { opening: number; received: number }>;
+
+export interface GoshwaraStartStock {
+  fpsId: string;
+  year: string;
+  month: string;
+  entries: GoshwaraStartEntries;
+  updatedAt: string;
+}
+
 /** Particular key (e.g. "wheat") -> hand-entered PHH/AAY figures. */
 export type ManualGoshwaraEntries = Record<string, { phh: number; aay: number }>;
 

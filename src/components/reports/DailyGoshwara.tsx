@@ -7,11 +7,9 @@ import { formatNumber } from "@/lib/utils";
 import { govStockByCommodity } from "@/lib/govStock";
 import { buildDailyGoshwara } from "@/lib/dailyGoshwara";
 import { itemKey, itemLabel, itemUnit } from "@/lib/commodities";
+import { draftEntries, startStockDraft, type StockDraft } from "@/lib/goshwaraStart";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import type { Customer, GovStockRegisterEntry, Transaction } from "@/types";
-
-/** Opening and received per item key, as typed (or filled from the register). */
-type StockDraft = Record<string, { opening: string; received: string }>;
+import type { Customer, GoshwaraStartStock, GovStockRegisterEntry, Transaction } from "@/types";
 
 /** "2025-03-05" -> "05-Mar", as on the paper goshwara. */
 const dayLabel = (date: string) =>
@@ -21,11 +19,12 @@ const dayLabel = (date: string) =>
  * Reports → Goshwara: the day-wise stock register (date, PHH units, cards,
  * opening, online given, remain stock) for one shop and one month. The month's
  * opening and received come from the government stock register and can be
- * corrected here; the day-wise figures come from the transactions. Its item
+ * corrected and saved here (the saved figures then win over the register);
+ * the day-wise figures come from the transactions. Its item
  * columns are whatever the register and the transactions hold that month.
  */
 export function DailyGoshwara({
-  transactions, customers, monthFilter, monthLabel, scopeLabel, aggregateMode, viewFpsId, printHidden, onPrint,
+  transactions, customers, monthFilter, monthLabel, scopeLabel, aggregateMode, readOnly, viewFpsId, printHidden, onPrint,
 }: {
   transactions: Transaction[];
   /** Cards whose memberCount gives the PHH units. */
@@ -35,6 +34,8 @@ export function DailyGoshwara({
   monthLabel: string;
   scopeLabel: string;
   aggregateMode: boolean;
+  /** An admin views a dealer's goshwara: no saving. */
+  readOnly: boolean;
   viewFpsId?: string;
   printHidden: boolean;
   onPrint: () => void;
@@ -42,17 +43,30 @@ export function DailyGoshwara({
   const { t } = useTranslation();
   const enabled = monthFilter !== "ALL" && !aggregateMode;
   const [draft, setDraft] = useState<StockDraft>({});
+  // null while the register and the saved figures load (set either way when done).
   const [registerFound, setRegisterFound] = useState<boolean | null>(null);
+  // The register's own figures, to go back to when the saved ones are dropped.
+  const [registerDraft, setRegisterDraft] = useState<StockDraft>({});
+  const [saved, setSaved] = useState<GoshwaraStartStock | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saveState, setSaveState] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" });
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     const [year, month] = monthFilter.split("-");
     setDraft({});
+    setRegisterDraft({});
+    setSaved(null);
+    setDirty(false);
+    setSaveState({ busy: false, error: "" });
     setRegisterFound(null);
-    apiFetch(withView(`/api/inventory/gov-stock?year=${year}&month=${month}`, viewFpsId))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { entries?: GovStockRegisterEntry[] } | null) => {
+    const json = (res: Response) => (res.ok ? res.json() : null);
+    Promise.all([
+      apiFetch(withView(`/api/inventory/gov-stock?year=${year}&month=${month}`, viewFpsId)).then(json),
+      apiFetch(withView(`/api/goshwara/start?year=${year}&month=${month}`, viewFpsId)).then(json).catch(() => null),
+    ])
+      .then(([data, start]: [{ entries?: GovStockRegisterEntry[] } | null, { start?: GoshwaraStartStock | null } | null]) => {
         if (cancelled) return;
         const entries = data?.entries ?? [];
         // Learn the register's names and units for items without a column.
@@ -62,7 +76,11 @@ export function DailyGoshwara({
         // merely holding old stock (opening only) stays out.
         const withStock = Array.from(figures.entries()).filter(([, f]) => f.allotted || f.received || f.issued);
         setRegisterFound(withStock.length > 0);
-        setDraft(Object.fromEntries(withStock.map(([key, f]) => [key, { opening: String(f.opening), received: String(f.received) }])));
+        const register = Object.fromEntries(withStock.map(([key, f]) => [key, { opening: f.opening, received: f.received }]));
+        const savedStart = start?.start ?? null;
+        setRegisterDraft(startStockDraft(register, null));
+        setSaved(savedStart);
+        setDraft(startStockDraft(register, savedStart?.entries ?? null));
       })
       .catch(() => { if (!cancelled) setRegisterFound(false); });
     return () => { cancelled = true; };
@@ -90,8 +108,54 @@ export function DailyGoshwara({
   const kg = (n: number) => formatNumber(n);
 
   // A field emptied while typing keeps its column: it stays in the draft as "".
-  const setStock = (g: string, field: "opening" | "received", value: string) =>
+  // Until both are in, a figure typed would be overwritten by the load.
+  const loading = enabled && registerFound === null;
+  const setStock = (g: string, field: "opening" | "received", value: string) => {
+    if (loading) return;
+    setDirty(true);
     setDraft((prev) => ({ ...prev, [g]: { opening: prev[g]?.opening ?? "", received: prev[g]?.received ?? "", [field]: value } }));
+  };
+
+  const [year, month] = monthFilter.split("-");
+  /** Saves the table's figures for this month; they win over the register from now on. */
+  const saveStart = async () => {
+    setSaveState({ busy: true, error: "" });
+    try {
+      const res = await apiFetch("/api/goshwara/start", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ year, month, entries: draftEntries(draft) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to save");
+      setSaved(data.start);
+      setDirty(false);
+      setSaveState({ busy: false, error: "" });
+    } catch (err) {
+      setSaveState({ busy: false, error: err instanceof Error ? err.message : "Failed to save" });
+    }
+  };
+  /** Drops the saved figures (after a confirm) and refills the table from the register. */
+  const restoreRegister = async () => {
+    if (saved && !confirm(t("reports.startConfirmUseRegister"))) return;
+    setSaveState({ busy: true, error: "" });
+    try {
+      if (saved) {
+        const res = await apiFetch(`/api/goshwara/start?year=${year}&month=${month}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed");
+      }
+      setSaved(null);
+      setDraft(registerDraft);
+      setDirty(false);
+      setSaveState({ busy: false, error: "" });
+    } catch (err) {
+      setSaveState({ busy: false, error: err instanceof Error ? err.message : "Failed" });
+    }
+  };
+  const savedAt = saved?.updatedAt
+    ? new Date(saved.updatedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "";
 
   const th = "border border-gray-300 px-2 py-1.5 font-semibold text-center";
   const td = "border border-gray-200 px-2 py-1.5 text-right font-mono";
@@ -133,6 +197,7 @@ export function DailyGoshwara({
                           inputMode="decimal"
                           value={draft[g]?.[field] ?? ""}
                           onChange={(e) => setStock(g, field, e.target.value)}
+                          readOnly={readOnly || loading}
                           placeholder="0"
                           aria-label={`${grainLabel(g)} ${field}`}
                           className="input-field w-28 ml-auto text-right font-mono py-1 print:hidden"
@@ -149,11 +214,29 @@ export function DailyGoshwara({
               </tbody>
             </table>
           </div>
-          {registerFound !== null && (
-            <p className={`no-print text-xs mb-5 ${registerFound ? "text-gray-500" : "text-amber-700"}`}>
-              {registerFound ? t("reports.fromRegister") : t("reports.noRegister")}
-            </p>
-          )}
+          <div className="no-print mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {saved ? (
+              <p className="text-xs text-emerald-700">✓ {t("reports.startSavedAt", { time: savedAt })}</p>
+            ) : registerFound !== null && (
+              <p className={`text-xs ${registerFound ? "text-gray-500" : "text-amber-700"}`}>
+                {registerFound ? (readOnly ? t("reports.fromRegisterReadOnly") : t("reports.fromRegister")) : t("reports.noRegister")}
+              </p>
+            )}
+            {!readOnly && grains.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {dirty && <span className="text-xs text-amber-700">{t("reports.startUnsaved")}</span>}
+                {(saved || dirty) && registerFound && (
+                  <button onClick={restoreRegister} disabled={saveState.busy} className="btn-secondary text-xs px-3 py-1.5">
+                    {t("reports.startUseRegister")}
+                  </button>
+                )}
+                <button onClick={saveStart} disabled={loading || saveState.busy || !dirty} className="btn-primary text-xs px-3 py-1.5">
+                  {saveState.busy ? t("common.loading") : t("common.save")}
+                </button>
+              </div>
+            )}
+            {saveState.error && <span className="text-xs text-red-700">✕ {saveState.error}</span>}
+          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">

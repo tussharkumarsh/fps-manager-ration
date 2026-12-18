@@ -271,6 +271,7 @@ export function GoshwaraTab({
         monthLabel={monthLabel}
         scopeLabel={scopeLabel}
         aggregateMode={aggregateMode}
+        readOnly={readOnly}
         viewFpsId={viewFpsId}
         printHidden={goshwaraPrint !== "daily"}
         onPrint={() => printGoshwara("daily")}
