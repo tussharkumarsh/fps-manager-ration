@@ -192,7 +192,7 @@ export default function OtherShopsPage() {
   };
 
   const fetchFromPortal = async () => {
-    if (syncing) return;
+    if (syncing || readOnly) return;
     setSyncing(true);
     setSyncLines([]);
     const lines: SyncLine[] = [];
@@ -278,8 +278,8 @@ export default function OtherShopsPage() {
         </div>
       </div>
 
-      {/* Update data */}
-      <div className="card p-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Update data: the dealer only; an admin views read-only. */}
+      {!readOnly && (<div className="card p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-medium text-gray-900">{t("otherShops.updateData")}</div>
           <div className="text-xs text-gray-500">
@@ -292,13 +292,11 @@ export default function OtherShopsPage() {
             title={t("otherShops.fetchHint", { codes: officeCodes.join(", ") })}>
             {syncing ? t("otherShops.fetching") : t("otherShops.fetchFromPortal")}
           </button>
-          {!readOnly && (
-            <label className={cn("btn-secondary cursor-pointer", uploading && "opacity-50 pointer-events-none")}
-              title={t("otherShops.uploadReportHint")}>
-              {uploading ? t("otherShops.uploading") : t("otherShops.uploadReport")}
-              <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={uploadReport} disabled={uploading} />
-            </label>
-          )}
+          <label className={cn("btn-secondary cursor-pointer", uploading && "opacity-50 pointer-events-none")}
+            title={t("otherShops.uploadReportHint")}>
+            {uploading ? t("otherShops.uploading") : t("otherShops.uploadReport")}
+            <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={uploadReport} disabled={uploading} />
+          </label>
         </div>
         {(syncLines.length > 0 || uploadLine) && (
           <div className="w-full space-y-1 border-t border-gray-100 pt-3 text-xs">
@@ -313,7 +311,7 @@ export default function OtherShopsPage() {
             )}
           </div>
         )}
-      </div>
+      </div>)}
 
       {error && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 

@@ -8,12 +8,16 @@ export const fetchCache = "force-no-store";
 /**
  * Fetches one AFSO office's shop list from the gov portal and stores it —
  * a live portal call, only ever made from the Other Shops page's explicit
- * "Fetch from portal" button. Body: { officeCode: "1512095" }.
+ * "Fetch from portal" button. Body: { officeCode: "1512095" }. Refused for
+ * admins, like the other write flows.
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.fpsId) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  if (session.role === "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
     const { officeCode } = await req.json();
