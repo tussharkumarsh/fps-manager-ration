@@ -417,6 +417,9 @@ export default function ReportsPage() {
             key={schemeView}
             columns={[
               { key: "date", label: t("transactions.date"), mono: true, render: (v) => formatDate(dateOnly(String(v))) },
+              // All-dealers view: name each transaction's dealer.
+              ...(aggregateMode ? [{ key: "dealer", label: t("customers.dealer"),
+                render: (_v: unknown, row: SchemeRow) => (row.dealerName as string | undefined) || row.fpsId || "—" }] : []),
               { key: "customer", label: t("transactions.customer"),
                 render: (_v, row) => (
                   <div>
@@ -458,6 +461,7 @@ export default function ReportsPage() {
                     <tr>
                       <th className="text-left">{t("reports.srNo")}</th>
                       <th className="text-left">{t("transactions.date")}</th>
+                      {aggregateMode && <th className="text-left">{t("customers.dealer")}</th>}
                       <th className="text-left">{t("transactions.srcNo")}</th>
                       <th className="text-left">{t("transactions.customerName")}</th>
                       <th className="text-left">{t("transactions.authType")}</th>
@@ -466,9 +470,10 @@ export default function ReportsPage() {
                   </thead>
                   <tbody>
                     {rows.map((r, i) => (
-                      <tr key={`${r.srcNo}-${r.date}-${i}`}>
+                      <tr key={`${r.fpsId}-${r.srcNo}-${r.date}-${i}`}>
                         <td className="font-mono">{i + 1}</td>
                         <td className="font-mono">{formatDate(dateOnly(r.date))}</td>
+                        {aggregateMode && <td>{(r as { dealerName?: string }).dealerName || r.fpsId || "—"}</td>}
                         <td className="font-mono">{r.srcNo}</td>
                         <td>{r.customerName || "—"}</td>
                         <td>{r.availType}</td>
@@ -476,7 +481,7 @@ export default function ReportsPage() {
                       </tr>
                     ))}
                     <tr className="font-bold">
-                      <td colSpan={5}>{t("reports.total")}</td>
+                      <td colSpan={aggregateMode ? 6 : 5}>{t("reports.total")}</td>
                       {printItems.map((k) => <td key={k} className="text-right font-mono">{formatNumber(schemeItemTotal(rows, k))}</td>)}
                     </tr>
                   </tbody>
