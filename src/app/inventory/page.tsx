@@ -312,6 +312,12 @@ export default function InventoryPage() {
     }
   }
 
+  // Only items allotted, received or distributed in the month are shown; one
+  // that merely holds old stock (opening/closing only) is left out.
+  const moved = (f: { allotted?: number; received?: number; distributed?: number; issued?: number }) =>
+    !!(f.allotted || f.received || f.distributed || f.issued);
+  const movedGovStock = extraGovStock.filter(moved);
+
   const ledgerByItem = useMemo(
     () => new Map(inventoryLedger.map((l) => [l.itemId, l])),
     [inventoryLedger]
@@ -336,13 +342,13 @@ export default function InventoryPage() {
           closing: (existing?.closing ?? 0) + row.closing,
         });
       }
-      return Array.from(byItem.values());
+      return Array.from(byItem.values()).filter(moved);
     }
-    const fromItems = inventoryItems.map((item) => {
-      const f = figuresFor(item, ledgerByItem.get(item.id));
-      return { name: item.name, unit: item.unit, source: f.source, opening: f.opening, received: f.received, distributed: f.distributed, closing: f.closing };
-    });
-    const fromRegisterOnly = extraGovStock.map((e) => ({
+    const fromItems = inventoryItems
+      .map((item) => ({ item, f: figuresFor(item, ledgerByItem.get(item.id)) }))
+      .filter(({ f }) => moved(f))
+      .map(({ item, f }) => ({ name: item.name, unit: item.unit, source: f.source, opening: f.opening, received: f.received, distributed: f.distributed, closing: f.closing }));
+    const fromRegisterOnly = extraGovStock.filter(moved).map((e) => ({
       name: e.name,
       unit: e.unit,
       source: "register" as const,
@@ -395,7 +401,7 @@ export default function InventoryPage() {
         closing: (prev?.closing ?? 0) + (row.closingStock || 0),
       });
     }
-    return Array.from(byKey.values());
+    return Array.from(byKey.values()).filter(moved);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schemeMode, scmSummary, chosenStockSchemes.join("|"), inventoryItems, govByCommodity, govEntries]);
 
@@ -494,7 +500,7 @@ export default function InventoryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {aggregateRows.map((row) => (
+                    {aggregateRows.filter(moved).map((row) => (
                       <tr key={`${row.fpsId}-${row.itemId}`} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
                         <td className="px-4 py-2.5 font-medium text-gray-800">{row.dealerName}</td>
                         <td className="px-4 py-2.5"><ItemName name={row.itemName} unit={row.unit} /></td>
@@ -608,6 +614,10 @@ export default function InventoryPage() {
                     const draft = receivedDrafts[item.id];
                     const linkedToScm = !!item.txField;
                     const f = figuresFor(item, entry);
+                    // A hand-kept item stays while it can be filled in, so its
+                    // receipt can be entered before anything has moved.
+                    const handKept = !f.fromGov && !linkedToScm && !readOnly;
+                    if (!moved(f) && !handKept) return null;
                     return (
                       <tr key={item.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
                         <td className="px-4 py-2.5">
@@ -643,7 +653,7 @@ export default function InventoryPage() {
                       </tr>
                     );
                   })}
-                  {extraGovStock.map((e) => (
+                  {movedGovStock.map((e) => (
                     <tr key={`gov-${e.name}`} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/60">
                       <td className="px-4 py-2.5">
                         <ItemName name={e.name} unit={e.unit} gov govTitle={t("inventory.govSource")} />
@@ -708,7 +718,9 @@ export default function InventoryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {scmSummary.filter((row) => !schemeMode || chosenStockSchemes.includes(row.scheme)).map((row) => (
+                    {scmSummary
+                      .filter((row) => (!schemeMode || chosenStockSchemes.includes(row.scheme)) && (row.receivedQty || row.distributedQty))
+                      .map((row) => (
                       <tr key={`${row.scheme}-${row.commodity}`} className="border-b border-gray-100 last:border-0">
                         <td className="px-4 py-2.5 font-medium text-gray-800">{row.scheme}</td>
                         <td className="px-4 py-2.5 text-gray-700">{row.commodity}</td>
