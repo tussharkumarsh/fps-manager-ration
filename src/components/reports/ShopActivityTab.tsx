@@ -32,7 +32,11 @@ const monthHead = (ym: string) =>
  * last day the shop sold in that month — from the portal's public day-wise
  * report, stored once fetched.
  */
-export function ShopActivityTab({ aggregateMode }: { aggregateMode: boolean }) {
+export function ShopActivityTab({ aggregateMode, readOnly }: {
+  aggregateMode: boolean;
+  /** An admin views a dealer's shops: only the stored months, no portal fetch. */
+  readOnly: boolean;
+}) {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const { settings, viewingDealer } = useStore();
@@ -102,7 +106,7 @@ export function ShopActivityTab({ aggregateMode }: { aggregateMode: boolean }) {
   }, [aggregateMode, idsKey]);
 
   const fetchMonths = useCallback(async (force: boolean) => {
-    if (running.current) return;
+    if (running.current || readOnly) return;
     const today = new Date().toISOString().slice(0, 10);
     const jobs: { id: string; ym: string }[] = [];
     for (const id of shopIds) {
@@ -143,7 +147,7 @@ export function ShopActivityTab({ aggregateMode }: { aggregateMode: boolean }) {
     setProgress(null);
     if (errors > 0) setFailed({ count: errors, detail });
     running.current = false;
-  }, [shopIds, months, records]);
+  }, [shopIds, months, records, readOnly]);
 
   // Once the stored months are in, fetch what's missing or out of date. The
   // shop list can grow while a fetch runs (transactions and uploads load
@@ -152,10 +156,10 @@ export function ShopActivityTab({ aggregateMode }: { aggregateMode: boolean }) {
   const autoDone = useRef("");
   const busy = progress !== null;
   useEffect(() => {
-    if (aggregateMode || busy || !loadedKey || loadedKey !== idsKey || autoDone.current === autoKey) return;
+    if (aggregateMode || readOnly || busy || !loadedKey || loadedKey !== idsKey || autoDone.current === autoKey) return;
     autoDone.current = autoKey;
     fetchMonths(false);
-  }, [aggregateMode, busy, loadedKey, idsKey, autoKey, fetchMonths]);
+  }, [aggregateMode, readOnly, busy, loadedKey, idsKey, autoKey, fetchMonths]);
 
   const spans = useMemo(() => {
     const map = new Map<string, MonthSpan | null>();
@@ -177,9 +181,11 @@ export function ShopActivityTab({ aggregateMode }: { aggregateMode: boolean }) {
             <option key={n} value={n}>{t("reports.activityLastN", { n })}</option>
           ))}
         </select>
-        <button onClick={() => fetchMonths(true)} disabled={!!progress} className="btn-secondary">
-          {progress ? t("reports.activityFetching", progress) : t("reports.activityRefresh")}
-        </button>
+        {!readOnly && (
+          <button onClick={() => fetchMonths(true)} disabled={!!progress} className="btn-secondary">
+            {progress ? t("reports.activityFetching", progress) : t("reports.activityRefresh")}
+          </button>
+        )}
         <button onClick={() => window.print()} className="btn-secondary">{t("reports.printReport")}</button>
         {failed && (
           <span className="text-xs text-amber-700" title={failed.detail}>

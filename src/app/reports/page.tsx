@@ -539,7 +539,7 @@ export default function ReportsPage() {
         <MonthlyDatesTab customers={customers} transactions={transactions} monthOptions={monthOptions} showDealer={aggregateMode} />
       )}
 
-      {reportType === "shopActivity" && <ShopActivityTab aggregateMode={aggregateMode} />}
+      {reportType === "shopActivity" && <ShopActivityTab aggregateMode={aggregateMode} readOnly={readOnly} />}
     </div>
   );
 }

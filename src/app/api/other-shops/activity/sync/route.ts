@@ -9,9 +9,13 @@ export const fetchCache = "force-no-store";
 /**
  * Fetches one shop's day-wise activity for one allocation month from the
  * gov portal and stores it — a live portal call, made from Reports → Shop
- * Activity. Body: { shopFpsId, year: "2026", month: "11" }.
+ * Activity. Body: { shopFpsId, year: "2026", month: "11" }. Refused for
+ * admins: they view a dealer's stored months only, like the other portal fetches.
  */
-export const POST = apiRoute(async (req) => {
+export const POST = apiRoute(async (req, session) => {
+  if (session.role === "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { shopFpsId, year, month } = await req.json();
   if (typeof shopFpsId !== "string" || !/^\d{6,20}$/.test(shopFpsId.trim())) {
     return NextResponse.json({ error: "A numeric FPS number is required" }, { status: 400 });
