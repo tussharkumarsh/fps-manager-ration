@@ -531,6 +531,7 @@ export default function ReportsPage() {
           customers={allCustomers}
           scopeLabel={scopeLabel}
           periodLabel={monthFilter === "ALL" ? t("dashboard.allMonths") : monthLabel}
+          showDealer={aggregateMode}
         />
       )}
 

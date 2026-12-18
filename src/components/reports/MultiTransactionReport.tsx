@@ -16,15 +16,19 @@ type ShopFilter = "ALL" | "OWN" | "OTHER";
  * Families with more than one transaction in a ration month, with every
  * transaction's items — so the month's transaction count can be matched to
  * its family count. Over "All Months", repeats are counted within each month.
+ * The admin's all-dealers view also names the dealer of each transaction.
  */
 export function MultiTransactionReport({
-  transactions, customers, scopeLabel, periodLabel,
+  transactions, customers, scopeLabel, periodLabel, showDealer,
 }: {
-  transactions: Transaction[];
+  /** In the admin's all-dealers view each carries its dealer (fpsId, dealerName). */
+  transactions: (Transaction & { dealerName?: string })[];
   /** All Customer Master families, including disabled ones (for names). */
   customers: Customer[];
   scopeLabel: string;
   periodLabel: string;
+  /** The admin's all-dealers view: a Dealer column says where each transaction was made. */
+  showDealer: boolean;
 }) {
   const { t } = useTranslation();
   // "ALL" or one family scheme (the card's own: PHH, AAY, NPH, …).
@@ -144,6 +148,7 @@ export function MultiTransactionReport({
                   <th className="px-3 py-2 text-left font-semibold">{t("transactions.customerName")}</th>
                   <th className="px-3 py-2 text-left font-semibold">{t("transactions.scheme")}</th>
                   <th className="px-3 py-2 text-left font-semibold">{t("reports.shop")}</th>
+                  {showDealer && <th className="px-3 py-2 text-left font-semibold">{t("customers.dealer")}</th>}
                   <th className="px-3 py-2 text-left font-semibold">{t("transactions.date")}</th>
                   <th className="px-3 py-2 text-left font-semibold">{t("reports.items")}</th>
                   <th className="px-3 py-2 text-left font-semibold">{t("reports.repeatedItems")}</th>
@@ -155,7 +160,7 @@ export function MultiTransactionReport({
                   return (
                     <Fragment key={`${month}-${fam.srcNo}`}>
                       {fam.transactions.map((tx, i) => (
-                        <tr key={tx.receiptNo} className={cn("align-top", i === span - 1 && "border-b border-gray-200")}>
+                        <tr key={`${tx.fpsId ?? ""}:${tx.receiptNo}`} className={cn("align-top", i === span - 1 && "border-b border-gray-200")}>
                           {i === 0 && (
                             <>
                               {showMonth && <td rowSpan={span} className="px-3 py-2 whitespace-nowrap">{formatMonth(month)}</td>}
@@ -171,6 +176,11 @@ export function MultiTransactionReport({
                                   : <span className="text-gray-500">{t("reports.ownShop")}</span>}
                               </td>
                             </>
+                          )}
+                          {showDealer && (
+                            <td className="px-3 py-1.5 whitespace-nowrap text-gray-600">
+                              {(tx as { dealerName?: string }).dealerName || tx.fpsId || "—"}
+                            </td>
                           )}
                           <td className="px-3 py-1.5 font-mono whitespace-nowrap">
                             {formatDate(dateOnly(tx.date))} <span className="text-gray-400">{tx.date.slice(11, 16)}</span>
