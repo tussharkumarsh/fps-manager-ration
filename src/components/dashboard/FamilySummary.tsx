@@ -93,17 +93,21 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
 }
 
 /**
- * Ration coverage: families that took ration here (own customers + other-shop
- * + own cards not in the latest file / master) as a share of every
- * registered family, shown large with the parts that make it up.
+ * Ration coverage: families that took ration here (own customers + disabled
+ * cards still served + other-shop + own cards not in the latest file / master)
+ * as a share of every registered family, shown large with the parts that make it up.
  */
 function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; fileMode: boolean; dealersWithoutList: string[] }) {
   const { t } = useTranslation();
   const registered = allRegistered(s).total;
-  const took = s.collected.total + s.otherShop.total + s.unlisted.total;
+  const took = s.collected.total + s.disabledServed.total + s.otherShop.total + s.unlisted.total;
   const value = registered > 0 ? (took / registered) * 100 : 0;
   const parts = [
     { label: t("dashboard.eqMyCustomers"), count: s.collected.total, tone: "text-emerald-700", bar: "bg-emerald-500" },
+    // Shown only when some disabled card took ration, as in the sum below.
+    ...(s.disabledServed.total > 0
+      ? [{ label: t("dashboard.eqDisabled"), count: s.disabledServed.total, tone: "text-amber-700", bar: "bg-amber-500" }]
+      : []),
     { label: t("dashboard.eqOtherShop"), count: s.otherShop.total, tone: "text-cyan-700", bar: "bg-cyan-500" },
     { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, tone: "text-indigo-700", bar: "bg-indigo-500" },
   ];
