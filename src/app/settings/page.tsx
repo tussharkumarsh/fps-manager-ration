@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { cn, getMonthName } from "@/lib/utils";
-import { myCustomers } from "@/lib/familySummary";
+import { customerMasterCards } from "@/lib/familySummary";
 import { apiFetch } from "@/lib/apiFetch";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
@@ -16,14 +16,17 @@ type Scope = "transactions" | "customers" | "inventory" | "all";
 export default function SettingsPage() {
   const { data: session, status } = useSession();
   const { t } = useTranslation();
-  const { settings, updateSettings, transactions, customers, syncLogs } = useStore();
+  const { settings, updateSettings, transactions, customers, syncLogs, viewingDealer } = useStore();
   const [dangerMessage, setDangerMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [dangerBusy, setDangerBusy] = useState<Scope | null>(null);
 
-  // Data overview: the whole account, and also the schemes picked in Profile.
+  // Data overview: what is loaded now (every dealer, or the dealer being
+  // viewed), counted as Customer Master counts it, and also the schemes
+  // picked in Profile.
   const { schemes: visibleSchemes } = useSchemePrefs();
+  const overviewFpsId = session?.role === "admin" && !viewingDealer ? null : viewingDealer?.fpsId ?? settings.fpsId;
   const overview = useMemo(() => {
-    const mine = myCustomers(customers, transactions, settings.fpsId);
+    const mine = customerMasterCards(customers, transactions, overviewFpsId);
     if (visibleSchemes.length === 0) return { transactions: transactions.length, customers: mine.length, scheme: null };
     return {
       transactions: transactions.length,
@@ -33,7 +36,7 @@ export default function SettingsPage() {
         customers: mine.filter((c) => inVisibleSchemes(c, visibleSchemes)).length,
       },
     };
-  }, [customers, transactions, settings.fpsId, visibleSchemes]);
+  }, [customers, transactions, overviewFpsId, visibleSchemes]);
 
   if (status === "loading") return null;
   if (session?.role !== "admin") {
@@ -43,6 +46,11 @@ export default function SettingsPage() {
       </div>
     );
   }
+
+  // The deletes below and the FPS rows always concern the signed-in account
+  // (the server takes the FPS from the session), never the dealer being viewed.
+  const loginFpsId = session.fpsId || "—";
+  const loginDistCode = session.distCode || "—";
 
   /** Runs one server-side delete after a confirm; `after` updates what this browser holds. */
   const runDelete = async (scope: Scope, confirmText: string, url: string, done: string, after: () => void) => {
@@ -120,8 +128,8 @@ export default function SettingsPage() {
         </div>
         <dl className="divide-y divide-gray-100 border-t border-gray-100 text-sm">
           {[
-            { label: t("sync.fpsIdLabel"), value: settings.fpsId },
-            { label: t("sync.districtCodeLabel"), value: settings.distCode },
+            { label: t("sync.fpsIdLabel"), value: loginFpsId },
+            { label: t("sync.districtCodeLabel"), value: loginDistCode },
           ].map((r) => (
             <div key={r.label} className="flex items-center justify-between gap-4 px-5 py-3">
               <dt className="text-gray-500">{r.label} <span className="text-xs text-gray-400">{t("sync.fromLogin")}</span></dt>
@@ -133,7 +141,12 @@ export default function SettingsPage() {
 
       {/* Data overview */}
       <div className="card">
-        <div className="px-5 pt-4 text-sm font-semibold text-gray-900">{t("settings.dataOverview")}</div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
+          <span className="text-sm font-semibold text-gray-900">{t("settings.dataOverview")}</span>
+          <span className="text-xs text-gray-500">
+            {viewingDealer ? `${viewingDealer.displayName} · FPS ${viewingDealer.fpsId}` : t("settings.overviewAllDealers")}
+          </span>
+        </div>
         <div className="grid grid-cols-3 divide-x divide-gray-100">
           {[
             { label: t("nav.transactions"), value: overview.transactions, inSchemes: overview.scheme?.transactions },
@@ -185,11 +198,18 @@ export default function SettingsPage() {
       <div className="card overflow-hidden border border-red-100">
         <div className="px-5 py-4 border-b border-red-100 bg-red-50/50">
           <h3 className="text-sm font-semibold text-red-800">{t("settings.dangerZone")}</h3>
-          <p className="text-xs text-red-700/80 mt-0.5">{t("settings.dangerZoneDesc", { fpsId: settings.fpsId })}</p>
-          {visibleSchemes.length > 0 && (
+          <p className="text-xs text-red-700/80 mt-0.5">{t("settings.dangerZoneDesc", { fpsId: loginFpsId })}</p>
+          {!viewingDealer && visibleSchemes.length > 0 && (
             <p className="text-xs font-medium text-red-800 mt-1">{t("settings.dangerAllSchemes")}</p>
           )}
         </div>
+        {/* While a dealer is viewed, clearing here would only empty this browser's
+            copy of his data: his own data is cleared from Dealers → Manage data. */}
+        {viewingDealer ? (
+          <div className="px-5 py-4 text-sm text-gray-600">
+            {t("settings.dangerViewingDealer", { name: viewingDealer.displayName })}
+          </div>
+        ) : (
         <div className="divide-y divide-gray-100">
           {actions.map((a) => (
             <div key={a.scope} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
@@ -209,6 +229,7 @@ export default function SettingsPage() {
             </div>
           ))}
         </div>
+        )}
         {dangerMessage && (
           <div className={cn("mx-5 mb-4 px-3 py-2 rounded-lg text-sm", dangerMessage.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}>
             {dangerMessage.ok ? "✓" : "✕"} {dangerMessage.text}
