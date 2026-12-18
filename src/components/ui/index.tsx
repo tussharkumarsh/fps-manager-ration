@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { cn, formatNumber } from "@/lib/utils";
+import { searchRows } from "@/lib/tableSearch";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { StockFigure } from "@/types";
 
@@ -269,6 +270,8 @@ export function DataTable<T extends object>({
   pageSize = 25,
   searchable = true,
   emptyMessage = "No records found",
+  search,
+  onSearchChange,
 }: {
   columns: Column<T>[];
   data: T[];
@@ -276,23 +279,21 @@ export function DataTable<T extends object>({
   pageSize?: number;
   searchable?: boolean;
   emptyMessage?: string;
+  /** The search text, when the page keeps it (e.g. to total what the search left); else the table keeps its own. */
+  search?: string;
+  onSearchChange?: (value: string) => void;
 }) {
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [filter, setFilter] = useState("");
+  const [ownFilter, setOwnFilter] = useState("");
+  const filter = search ?? ownFilter;
+  const setFilter = (value: string) => (onSearchChange ? onSearchChange(value) : setOwnFilter(value));
   const [page, setPage] = useState(0);
 
-  const filtered = useMemo(() => {
-    if (!filter) return data;
-    const f = filter.toLowerCase();
-    return data.filter((row) =>
-      columns.some((c) =>
-        String((row as Record<string, unknown>)[c.key as string] ?? "")
-          .toLowerCase()
-          .includes(f)
-      )
-    );
-  }, [data, filter, columns]);
+  const filtered = useMemo(
+    () => searchRows(data, columns.map((c) => c.key as string), filter),
+    [data, filter, columns]
+  );
 
   const sorted = useMemo(() => {
     if (!sortCol) return filtered;
