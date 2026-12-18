@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, TabGroup, DateRangeFilter, EmptyState, ColumnPicker, MonthFilter, type Column } from "@/components/ui";
@@ -18,17 +18,40 @@ import { ShopActivityTab } from "@/components/reports/ShopActivityTab";
 import { inVisibleSchemes, transactionsInSchemes } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
 import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
+import { itemLabel, itemsIn, txItems } from "@/lib/commodities";
 
-const DAILY_COLUMNS_STORAGE_KEY = "reports.dailyColumns.v2";
+/** { shown, items }: the columns picked, and the items there were when picking. */
+const DAILY_COLUMNS_STORAGE_KEY = "reports.dailyColumns.v3";
+/** Saved before item columns were per data item ("totalWheat", …); carried over once. */
+const DAILY_COLUMNS_STORAGE_KEY_V2 = "reports.dailyColumns.v2";
 /** Saved before the Families column existed; read once and carried over with it switched on. */
 const DAILY_COLUMNS_STORAGE_KEY_V1 = "reports.dailyColumns";
-/** Daily Summary columns shown until the dealer picks their own: totals per item, not the PHH/AAY split. */
-const DEFAULT_DAILY_COLUMNS = [
-  "phhFamilies", "aayFamilies", "totalWheat", "totalRice", "totalSugar", "totalJowar", "totalAmount", "totalTransactions", "totalFamilies",
-];
+/** Daily Summary columns (besides each item's total) shown until the dealer picks their own. */
+const DEFAULT_DAILY_COLUMNS = ["phhFamilies", "aayFamilies", "totalAmount", "totalTransactions", "totalFamilies"];
+/** Item columns are "phh:<item>", "aay:<item>" and "total:<item>"; by default only the totals show. */
+const ITEM_COLUMN = /^(phh|aay|total):(.+)$/;
+const shownByDefault = (key: string) => DEFAULT_DAILY_COLUMNS.includes(key) || key.startsWith("total:");
 
-/** A scheme-wise row; `customer` is name + SRC No so the table search finds either. */
-type SchemeRow = Transaction & { customerName?: string; customer?: string };
+interface DailyColumnChoice {
+  shown: string[];
+  /** Items that had columns when the choice was made: a later item's columns follow the default. */
+  items: string[];
+}
+
+/** "totalWheat" / "phhSaree" (v1, v2) -> "total:wheat" / "phh:saree". */
+function migrateDailyColumns(keys: string[]): DailyColumnChoice {
+  const shown = keys.map((k) => {
+    const m = k.match(/^(phh|aay|total)(Wheat|Rice|Sugar|Jowar|Saree)$/);
+    return m ? `${m[1]}:${m[2].toLowerCase()}` : k;
+  });
+  return { shown, items: ["wheat", "rice", "sugar", "jowar", "saree"] };
+}
+
+/** A daily summary row flattened for the table: item figures under their column keys. */
+type DailyRow = Omit<DailySummary, "phh" | "aay" | "total"> & Record<string, string | number>;
+
+/** A scheme-wise row; `customer` is name + SRC No so the table search finds either; items under "item:<key>". */
+type SchemeRow = Transaction & { customerName?: string; customer?: string } & Record<string, unknown>;
 
 export default function ReportsPage() {
   const { data: session } = useSession();
@@ -73,31 +96,24 @@ export default function ReportsPage() {
     if (month && (month === "ALL" || /^\d{4}-\d{2}$/.test(month))) setMonthFilter(month);
   }, []);
 
-  // null = all daily-summary columns (the default before any choice is made).
-  const [dailyColumnKeys, setDailyColumnKeys] = useState<string[] | null>(null);
+  // null = the default columns (before any choice is made).
+  const [dailyColumnChoice, setDailyColumnChoice] = useState<DailyColumnChoice | null>(null);
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(DAILY_COLUMNS_STORAGE_KEY);
       if (stored) {
-        setDailyColumnKeys(JSON.parse(stored));
+        setDailyColumnChoice(JSON.parse(stored));
       } else {
-        const old = localStorage.getItem(DAILY_COLUMNS_STORAGE_KEY_V1);
-        if (old) setDailyColumnKeys([...JSON.parse(old), "totalFamilies"]);
+        const v2 = localStorage.getItem(DAILY_COLUMNS_STORAGE_KEY_V2);
+        const v1 = localStorage.getItem(DAILY_COLUMNS_STORAGE_KEY_V1);
+        if (v2) setDailyColumnChoice(migrateDailyColumns(JSON.parse(v2)));
+        else if (v1) setDailyColumnChoice(migrateDailyColumns([...JSON.parse(v1), "totalFamilies"]));
       }
     } catch {
-      // Storage unavailable or corrupt — fall back to all columns.
+      // Storage unavailable or corrupt — fall back to the default columns.
     }
   }, []);
-
-  const changeDailyColumns = (keys: string[]) => {
-    setDailyColumnKeys(keys);
-    try {
-      localStorage.setItem(DAILY_COLUMNS_STORAGE_KEY, JSON.stringify(keys));
-    } catch {
-      // Non-fatal — the choice just won't be remembered.
-    }
-  };
 
   const monthOptions = useMemo(() => getDistinctMonths(allTransactions), [allTransactions]);
 
@@ -128,32 +144,37 @@ export default function ReportsPage() {
   );
 
   const dailySummary = useMemo(() => calculateDailySummary(scopedTransactions), [scopedTransactions]);
+  // The items given out in the period: each gets PHH, AAY and Total columns.
+  const dailyItems = useMemo(() => itemsIn(scopedTransactions), [scopedTransactions]);
 
-  const dailyWithTotals = useMemo(() => {
-    const totals: DailySummary = {
+  const dailyWithTotals = useMemo((): DailyRow[] => {
+    const flat = (d: DailySummary): DailyRow => {
+      const { phh, aay, total, ...rest } = d;
+      const row: DailyRow = { ...rest };
+      for (const k of dailyItems) {
+        row[`phh:${k}`] = phh[k] || 0;
+        row[`aay:${k}`] = aay[k] || 0;
+        row[`total:${k}`] = total[k] || 0;
+      }
+      return row;
+    };
+    const rows = dailySummary.map(flat);
+    const totals: DailyRow = {
       date: "TOTAL",
       // Families are distinct over the whole period: one served on two days counts once.
       phhFamilies: countFamilies(scopedTransactions.filter((t) => t.scheme === "PHH")),
-      phhWheat: dailySummary.reduce((s, r) => s + r.phhWheat, 0),
-      phhRice: dailySummary.reduce((s, r) => s + r.phhRice, 0),
-      phhSugar: dailySummary.reduce((s, r) => s + r.phhSugar, 0),
-      phhJowar: dailySummary.reduce((s, r) => s + r.phhJowar, 0),
       aayFamilies: countFamilies(scopedTransactions.filter((t) => t.scheme === "AAY")),
-      aayWheat: dailySummary.reduce((s, r) => s + r.aayWheat, 0),
-      aayRice: dailySummary.reduce((s, r) => s + r.aayRice, 0),
-      aaySugar: dailySummary.reduce((s, r) => s + r.aaySugar, 0),
-      aaySaree: dailySummary.reduce((s, r) => s + r.aaySaree, 0),
-      aayJowar: dailySummary.reduce((s, r) => s + r.aayJowar, 0),
-      totalWheat: dailySummary.reduce((s, r) => s + r.totalWheat, 0),
-      totalRice: dailySummary.reduce((s, r) => s + r.totalRice, 0),
-      totalSugar: dailySummary.reduce((s, r) => s + r.totalSugar, 0),
-      totalJowar: dailySummary.reduce((s, r) => s + r.totalJowar, 0),
       totalAmount: dailySummary.reduce((s, r) => s + r.totalAmount, 0),
       totalTransactions: dailySummary.reduce((s, r) => s + r.totalTransactions, 0),
       totalFamilies: countFamilies(scopedTransactions),
     };
-    return [...dailySummary, totals];
-  }, [dailySummary, scopedTransactions]);
+    for (const k of dailyItems) {
+      for (const scheme of ["phh", "aay", "total"]) {
+        totals[`${scheme}:${k}`] = rows.reduce((s, r) => s + Number(r[`${scheme}:${k}`] || 0), 0);
+      }
+    }
+    return [...rows, totals];
+  }, [dailySummary, dailyItems, scopedTransactions]);
 
   const monthLabel = periodLabel(monthFilter, t("dashboard.allMonths"), fromDate, toDate);
 
@@ -168,27 +189,19 @@ export default function ReportsPage() {
 
   const num = (v: unknown) => formatNumber(Number(v));
   const bold = (v: unknown) => <strong>{formatNumber(Number(v))}</strong>;
-  const dailyColumns: Column<DailySummary>[] = [
+  const itemColumns = (scheme: "phh" | "aay" | "total", prefix: string, render: (v: unknown) => ReactNode): Column<DailyRow>[] =>
+    dailyItems.map((k) => ({ key: `${scheme}:${k}`, label: `${prefix} ${itemLabel(k, t)}`, align: "right" as const, mono: true, render }));
+  const dailyColumns: Column<DailyRow>[] = [
     { key: "date", label: t("transactions.date"), mono: true,
       render: (v) =>
         String(v) === "TOTAL"
           ? <span className="font-bold text-blue-700">{t("reports.total")}</span>
           : <span>{formatDate(String(v))}</span> },
     { key: "phhFamilies", label: `PHH ${t("reports.familiesShort")}`, align: "right", mono: true },
-    { key: "phhWheat", label: `PHH ${t("transactions.wheat")}`, align: "right", mono: true, render: num },
-    { key: "phhRice", label: `PHH ${t("transactions.rice")}`, align: "right", mono: true, render: num },
-    { key: "phhSugar", label: `PHH ${t("transactions.sugar")}`, align: "right", mono: true, render: num },
-    { key: "phhJowar", label: `PHH ${t("transactions.jowar")}`, align: "right", mono: true, render: num },
+    ...itemColumns("phh", "PHH", num),
     { key: "aayFamilies", label: `AAY ${t("reports.familiesShort")}`, align: "right", mono: true },
-    { key: "aayWheat", label: `AAY ${t("transactions.wheat")}`, align: "right", mono: true, render: num },
-    { key: "aayRice", label: `AAY ${t("transactions.rice")}`, align: "right", mono: true, render: num },
-    { key: "aaySugar", label: `AAY ${t("transactions.sugar")}`, align: "right", mono: true, render: num },
-    { key: "aaySaree", label: `AAY ${t("transactions.saree")}`, align: "right", mono: true },
-    { key: "aayJowar", label: `AAY ${t("transactions.jowar")}`, align: "right", mono: true, render: num },
-    { key: "totalWheat", label: `${t("reports.total")} ${t("transactions.wheat")}`, align: "right", mono: true, render: bold },
-    { key: "totalRice", label: `${t("reports.total")} ${t("transactions.rice")}`, align: "right", mono: true, render: bold },
-    { key: "totalSugar", label: `${t("reports.total")} ${t("transactions.sugar")}`, align: "right", mono: true, render: bold },
-    { key: "totalJowar", label: `${t("reports.total")} ${t("transactions.jowar")}`, align: "right", mono: true, render: bold },
+    ...itemColumns("aay", "AAY", num),
+    ...itemColumns("total", t("reports.total"), bold),
     { key: "totalAmount", label: `${t("reports.total")} ${t("transactions.amount")} (₹)`, align: "right", mono: true, render: bold },
     { key: "totalTransactions", label: t("reports.totalTxns"), align: "right", mono: true },
     { key: "totalFamilies", label: t("reports.familiesServed"), align: "right", mono: true,
@@ -198,20 +211,39 @@ export default function ReportsPage() {
   // Which daily-summary columns to show and print. Date is always kept; the
   // choice is remembered per browser. Before any choice, a short default set
   // (totals per item) keeps the table readable; the scheme split is one click away.
-  const shownKeys = dailyColumnKeys ?? DEFAULT_DAILY_COLUMNS;
-  const visibleDailyColumns = dailyColumns.filter((c) => c.key === "date" || shownKeys.includes(String(c.key)));
+  // An item that wasn't there when the choice was made follows the default,
+  // so a new commodity's total shows up by itself.
+  const isDailyColumnShown = (key: string) => {
+    if (key === "date") return true;
+    if (!dailyColumnChoice) return shownByDefault(key);
+    const item = key.match(ITEM_COLUMN)?.[2];
+    if (item && !dailyColumnChoice.items.includes(item)) return shownByDefault(key);
+    return dailyColumnChoice.shown.includes(key);
+  };
+  const visibleDailyColumns = dailyColumns.filter((c) => isDailyColumnShown(String(c.key)));
+
+  const changeDailyColumns = (keys: string[]) => {
+    const choice: DailyColumnChoice = {
+      shown: keys,
+      items: Array.from(new Set([...(dailyColumnChoice?.items ?? []), ...dailyItems])),
+    };
+    setDailyColumnChoice(choice);
+    try {
+      localStorage.setItem(DAILY_COLUMNS_STORAGE_KEY, JSON.stringify(choice));
+    } catch {
+      // Non-fatal — the choice just won't be remembered.
+    }
+  };
 
   const hasActiveFilter = monthFilter !== "ALL" || !!fromDate || !!toDate;
 
-  const schemeRows = enriched.filter((tx) => tx.scheme === schemeView);
-  const schemeTotals = {
-    families: countFamilies(schemeRows),
-    wheat: schemeRows.reduce((s, r) => s + r.wheat, 0),
-    rice: schemeRows.reduce((s, r) => s + r.rice, 0),
-    sugar: schemeRows.reduce((s, r) => s + r.sugar, 0),
-    saree: schemeRows.reduce((s, r) => s + r.saree, 0),
-    jowar: schemeRows.reduce((s, r) => s + r.jowar, 0),
-  };
+  // Scheme-wise: the items this scheme's families were given in the period.
+  const schemeRows: SchemeRow[] = enriched
+    .filter((tx) => tx.scheme === schemeView)
+    .map((tx) => ({ ...tx, ...Object.fromEntries(Object.entries(txItems(tx)).map(([k, q]) => [`item:${k}`, q])) }));
+  const schemeItems = itemsIn(schemeRows);
+  const schemeFamilies = countFamilies(schemeRows);
+  const schemeItemTotal = (rows: Transaction[], k: string) => rows.reduce((s, r) => s + (txItems(r)[k] || 0), 0);
 
   const reports = [
     { id: "daily", label: t("reports.dailySummary"), desc: t("reports.descDaily") },
@@ -282,7 +314,7 @@ export default function ReportsPage() {
       {reportType === "daily" && (
         <>
           <div className="no-print flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-gray-500">{dailyColumnKeys === null ? t("reports.columnsHint") : ""}</span>
+            <span className="text-xs text-gray-500">{dailyColumnChoice === null ? t("reports.columnsHint") : ""}</span>
             <div className="flex gap-2">
               <ColumnPicker
                 label={t("reports.columns")}
@@ -298,7 +330,7 @@ export default function ReportsPage() {
             </div>
           </div>
           <div className="no-print">
-            <DataTable<DailySummary>
+            <DataTable<DailyRow>
               columns={visibleDailyColumns}
               data={dailyWithTotals}
               pageSize={50}
@@ -330,7 +362,7 @@ export default function ReportsPage() {
                         <td key={String(c.key)} className={`font-mono ${c.align === "right" ? "text-right" : ""}`}>
                           {c.key === "date"
                             ? isTotal ? t("reports.total") : formatDate(row.date)
-                            : formatNumber(Number(row[c.key as keyof DailySummary]))}
+                            : formatNumber(Number(row[String(c.key)] ?? 0))}
                         </td>
                       ))}
                     </tr>
@@ -367,16 +399,11 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="no-print card grid grid-cols-3 sm:grid-cols-6 divide-x divide-gray-100">
+        <div className="no-print card grid grid-cols-3 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-fr divide-x divide-gray-100">
           {[
-            { label: t("transactions.families"), value: schemeTotals.families },
+            { label: t("transactions.families"), value: schemeFamilies },
             { label: t("transactions.title"), value: schemeRows.length },
-            { label: t("transactions.wheat"), value: schemeTotals.wheat },
-            { label: t("transactions.rice"), value: schemeTotals.rice },
-            { label: t("transactions.sugar"), value: schemeTotals.sugar },
-            schemeView === "AAY" && schemeTotals.saree > 0
-              ? { label: t("transactions.saree"), value: schemeTotals.saree }
-              : { label: t("transactions.jowar"), value: schemeTotals.jowar },
+            ...schemeItems.map((k) => ({ label: itemLabel(k, t), value: schemeItemTotal(schemeRows, k) })),
           ].map((x) => (
             <div key={x.label} className="p-3 min-w-0">
               <div className="text-[11px] text-gray-500 truncate">{x.label}</div>
@@ -398,14 +425,11 @@ export default function ReportsPage() {
                   </div>
                 ) },
               { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
-              { key: "wheat", label: t("transactions.wheat"), align: "right", mono: true },
-              { key: "rice", label: t("transactions.rice"), align: "right", mono: true },
-              { key: "sugar", label: t("transactions.sugar"), align: "right", mono: true },
-              // Only AAY families get a saree.
-              ...(schemeView === "AAY"
-                ? [{ key: "saree", label: t("transactions.saree"), align: "right" as const, mono: true }]
-                : []),
-              { key: "jowar", label: t("transactions.jowar"), align: "right", mono: true },
+              // One column per item the scheme was given (e.g. saree only shows when there is any).
+              ...schemeItems.map((k) => ({
+                key: `item:${k}`, label: itemLabel(k, t), align: "right" as const, mono: true,
+                render: (v: unknown) => formatNumber(Number(v) || 0),
+              })),
             ]}
             data={schemeRows}
             maxHeight={600}
@@ -420,7 +444,7 @@ export default function ReportsPage() {
               .filter((tx) => tx.scheme === scheme)
               .sort((a, b) => dateOnly(a.date).localeCompare(dateOnly(b.date)) || a.srcNo.localeCompare(b.srcNo));
             const isAay = scheme === "AAY";
-            const sum = (k: "wheat" | "rice" | "sugar" | "saree" | "jowar") => rows.reduce((s, r) => s + r[k], 0);
+            const printItems = itemsIn(rows);
             return (
               <div key={scheme} className={isAay && printScheme === "ALL" ? "break-before-page" : ""}>
                 <h3 className="text-base font-bold text-center mb-1">
@@ -437,11 +461,7 @@ export default function ReportsPage() {
                       <th className="text-left">{t("transactions.srcNo")}</th>
                       <th className="text-left">{t("transactions.customerName")}</th>
                       <th className="text-left">{t("transactions.authType")}</th>
-                      <th className="text-right">{t("transactions.wheat")}</th>
-                      <th className="text-right">{t("transactions.rice")}</th>
-                      <th className="text-right">{t("transactions.sugar")}</th>
-                      {isAay && <th className="text-right">{t("transactions.saree")}</th>}
-                      <th className="text-right">{t("transactions.jowar")}</th>
+                      {printItems.map((k) => <th key={k} className="text-right">{itemLabel(k, t)}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -452,20 +472,12 @@ export default function ReportsPage() {
                         <td className="font-mono">{r.srcNo}</td>
                         <td>{r.customerName || "—"}</td>
                         <td>{r.availType}</td>
-                        <td className="text-right font-mono">{r.wheat}</td>
-                        <td className="text-right font-mono">{r.rice}</td>
-                        <td className="text-right font-mono">{r.sugar}</td>
-                        {isAay && <td className="text-right font-mono">{r.saree}</td>}
-                        <td className="text-right font-mono">{r.jowar}</td>
+                        {printItems.map((k) => <td key={k} className="text-right font-mono">{txItems(r)[k] || 0}</td>)}
                       </tr>
                     ))}
                     <tr className="font-bold">
                       <td colSpan={5}>{t("reports.total")}</td>
-                      <td className="text-right font-mono">{formatNumber(sum("wheat"))}</td>
-                      <td className="text-right font-mono">{formatNumber(sum("rice"))}</td>
-                      <td className="text-right font-mono">{formatNumber(sum("sugar"))}</td>
-                      {isAay && <td className="text-right font-mono">{formatNumber(sum("saree"))}</td>}
-                      <td className="text-right font-mono">{formatNumber(sum("jowar"))}</td>
+                      {printItems.map((k) => <td key={k} className="text-right font-mono">{formatNumber(schemeItemTotal(rows, k))}</td>)}
                     </tr>
                   </tbody>
                 </table>
@@ -502,6 +514,7 @@ export default function ReportsPage() {
 
       {reportType === "machine" && (
         <MachineDistributionTab
+          monthTransactions={monthStockTransactions}
           monthFilter={monthFilter}
           monthLabel={monthLabel}
           scopeLabel={scopeLabel}

@@ -15,6 +15,7 @@ import { shopLabel } from "@/lib/otherShops";
 import { transactionsInSchemes } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
 import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
+import { itemLabel, itemLabelWithUnit, itemsIn, itemUnit, sumItems, txItems } from "@/lib/commodities";
 
 /** `customer` is name + SRC No, so the table search finds a row by either. */
 type TransactionRow = Transaction & { customerName?: string; dealerName?: string; customer?: string };
@@ -66,14 +67,11 @@ export default function TransactionsPage() {
     return result;
   }, [enriched, schemeFilter, authFilter, monthFilter, fromDate, toDate]);
 
-  const totals = useMemo(() => ({
-    wheat: filtered.reduce((s, t) => s + t.wheat, 0),
-    rice: filtered.reduce((s, t) => s + t.rice, 0),
-    sugar: filtered.reduce((s, t) => s + t.sugar, 0),
-    saree: filtered.reduce((s, t) => s + t.saree, 0),
-    jowar: filtered.reduce((s, t) => s + t.jowar, 0),
-    amount: filtered.reduce((s, t) => s + t.amount, 0),
-  }), [filtered]);
+  // Only the items actually given out in the period get a tile, a place in
+  // the "Items" column and a PDF column — whatever items the data holds.
+  const itemTotals = useMemo(() => sumItems(filtered), [filtered]);
+  const givenItems = useMemo(() => itemsIn(filtered), [filtered]);
+  const amountTotal = useMemo(() => filtered.reduce((s, t) => s + t.amount, 0), [filtered]);
 
   const handleExportPdf = () => {
     exportRowsToPdf(
@@ -88,11 +86,7 @@ export default function TransactionsPage() {
         { header: "Scheme", key: "scheme" },
         { header: "Auth Type", key: "availType" },
         { header: "Date", key: "date" },
-        { header: "Wheat (Kg)", key: "wheat" },
-        { header: "Rice (Kg)", key: "rice" },
-        { header: "Sugar (Kg)", key: "sugar" },
-        { header: "Saree", key: "saree" },
-        { header: "Jowar (Kg)", key: "jowar" },
+        ...givenItems.map((k) => ({ header: itemLabelWithUnit(k, t), key: `item:${k}` })),
         { header: "Amount", key: "amount" },
         { header: "Portability", key: "portability" },
       ],
@@ -103,11 +97,7 @@ export default function TransactionsPage() {
         scheme: t.scheme,
         availType: t.availType,
         date: formatDate(dateOnly(t.date)),
-        wheat: t.wheat,
-        rice: t.rice,
-        sugar: t.sugar,
-        saree: t.saree,
-        jowar: t.jowar,
+        ...Object.fromEntries(givenItems.map((k) => [`item:${k}`, txItems(t)[k] || 0])),
         amount: t.amount,
         portability: t.portability && t.portability !== "Self" ? shopLabel(t.portability, shopsByFps, shopDirectory) : t.portability,
       })),
@@ -119,15 +109,6 @@ export default function TransactionsPage() {
   const hasFilters = schemeFilter !== "ALL" || authFilter !== "ALL" || monthFilter !== "ALL" || Boolean(fromDate || toDate);
   const clearFilters = () => { setSchemeFilter("ALL"); setAuthFilter("ALL"); setMonthFilter("ALL"); setFromDate(""); setToDate(""); };
 
-  // Only the items actually given out in the period get a tile and a place in the "Items" column.
-  const items = [
-    { key: "wheat", label: t("transactions.wheat"), unit: "Kg" },
-    { key: "rice", label: t("transactions.rice"), unit: "Kg" },
-    { key: "sugar", label: t("transactions.sugar"), unit: "Kg" },
-    { key: "jowar", label: t("transactions.jowar"), unit: "Kg" },
-    { key: "saree", label: t("transactions.saree"), unit: "Pkts" },
-  ] as const;
-  const givenItems = items.filter((it) => totals[it.key] > 0);
 
   if (allTransactions.length === 0) {
     return (
@@ -199,10 +180,10 @@ export default function TransactionsPage() {
       <div className="card grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr divide-x divide-y lg:divide-y-0 divide-gray-100">
         <Tile label={t("transactions.title")} value={formatNumber(filtered.length)} />
         <Tile label={t("transactions.families")} value={formatNumber(families)} />
-        {givenItems.map((it) => (
-          <Tile key={it.key} label={it.label} value={formatNumber(totals[it.key])} unit={it.unit} />
+        {givenItems.map((k) => (
+          <Tile key={k} label={itemLabel(k, t)} value={formatNumber(itemTotals[k])} unit={itemUnit(k)} />
         ))}
-        <Tile label={t("transactions.amount")} value={`₹${formatNumber(totals.amount)}`} />
+        <Tile label={t("transactions.amount")} value={`₹${formatNumber(amountTotal)}`} />
       </div>
 
       {/* Table */}
@@ -230,16 +211,17 @@ export default function TransactionsPage() {
                 <Badge text={row.availType} />
               </div>
             ) },
-          { key: "wheat", label: t("transactions.items"),
+          { key: "items", label: t("transactions.items"), sortable: false,
             render: (_v, row) => {
-              const got = givenItems.filter((it) => row[it.key] > 0);
+              const qty = txItems(row);
+              const got = givenItems.filter((k) => (qty[k] || 0) !== 0);
               if (got.length === 0) return <span className="text-gray-300">—</span>;
               return (
                 <span className="text-xs text-gray-600">
-                  {got.map((it, k) => (
-                    <span key={it.key}>
-                      {k > 0 && <span className="text-gray-300"> · </span>}
-                      {it.label} <b className="font-mono text-gray-900">{formatNumber(row[it.key])}</b>
+                  {got.map((k, i) => (
+                    <span key={k}>
+                      {i > 0 && <span className="text-gray-300"> · </span>}
+                      {itemLabel(k, t)} <b className="font-mono text-gray-900">{formatNumber(qty[k])}</b>
                     </span>
                   ))}
                 </span>

@@ -1,6 +1,7 @@
 import type { Transaction } from "@/types";
 import { homeFpsOf } from "./portability";
 import { groupBy, rationMonth } from "./utils";
+import { itemsIn, sortItemKeys, txItems } from "./commodities";
 
 /** How a period's transactions split across families: single visits vs repeat visits. */
 export interface TransactionBreakdown {
@@ -19,8 +20,8 @@ export interface TransactionBreakdown {
   byCount: Record<number, number>;
 }
 
-const ITEM_FIELDS = ["wheat", "rice", "sugar", "jowar", "saree"] as const;
-export type ItemField = (typeof ITEM_FIELDS)[number];
+/** An item key (see lib/commodities): "wheat", … or any commodity the portal sent. */
+export type ItemField = string;
 
 export interface MultiTransactionFamily {
   srcNo: string;
@@ -32,7 +33,7 @@ export interface MultiTransactionFamily {
   /** Items that appear in more than one of the family's transactions. */
   repeatedItems: ItemField[];
   /** Per-item totals across the family's transactions (non-zero items only). */
-  totals: Partial<Record<ItemField, number>>;
+  totals: Record<ItemField, number>;
 }
 
 const groupBySrcNo = (transactions: Transaction[]) => groupBy(transactions, (t) => t.srcNo);
@@ -78,9 +79,9 @@ export function monthlyTransactionBreakdown(transactions: Transaction[]): Omit<T
   return sum;
 }
 
-/** The items (non-zero quantities) a transaction handed out. */
+/** The items (non-zero quantities) a transaction handed out, in display order. */
 export function itemsOf(t: Transaction): ItemField[] {
-  return ITEM_FIELDS.filter((f) => (t[f] || 0) > 0);
+  return itemsIn([t]);
 }
 
 /**
@@ -94,11 +95,11 @@ export function multiTransactionFamilies(transactions: Transaction[]): MultiTran
     if (list.length < 2) continue;
     const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
     const seen = new Map<ItemField, number>();
-    const totals: Partial<Record<ItemField, number>> = {};
+    const totals: Record<ItemField, number> = {};
     for (const t of sorted) {
-      for (const f of itemsOf(t)) {
+      for (const [f, q] of Object.entries(txItems(t))) {
         seen.set(f, (seen.get(f) || 0) + 1);
-        totals[f] = (totals[f] || 0) + t[f];
+        totals[f] = (totals[f] || 0) + q;
       }
     }
     const latest = sorted[sorted.length - 1];
@@ -107,7 +108,7 @@ export function multiTransactionFamilies(transactions: Transaction[]): MultiTran
       scheme: latest.scheme === "AAY" ? "AAY" : "PHH",
       homeFps: homeFpsOf(latest),
       transactions: sorted,
-      repeatedItems: ITEM_FIELDS.filter((f) => (seen.get(f) || 0) > 1),
+      repeatedItems: sortItemKeys(Array.from(seen.keys()).filter((f) => (seen.get(f) || 0) > 1)),
       totals,
     });
   }

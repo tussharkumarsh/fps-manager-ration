@@ -97,7 +97,8 @@ export default function InventoryPage() {
   const scmReceivedByCommodity = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of scmSummary) {
-      const key = row.commodity.trim().toLowerCase();
+      // Same key as everywhere else, so "FRice" counts as rice.
+      const key = canonicalCommodity(row.commodity);
       map.set(key, (map.get(key) ?? 0) + (row.receivedQty || 0));
     }
     return map;

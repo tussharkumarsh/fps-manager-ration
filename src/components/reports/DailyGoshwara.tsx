@@ -5,14 +5,13 @@ import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { formatNumber } from "@/lib/utils";
 import { govStockByCommodity } from "@/lib/govStock";
-import { buildDailyGoshwara, GOSHWARA_GRAINS, type GoshwaraGrain } from "@/lib/dailyGoshwara";
+import { buildDailyGoshwara } from "@/lib/dailyGoshwara";
+import { itemKey, itemLabel, itemUnit } from "@/lib/commodities";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, GovStockRegisterEntry, Transaction } from "@/types";
 
-type StockDraft = Record<GoshwaraGrain, { opening: string; received: string }>;
-
-const emptyDraft = (): StockDraft =>
-  Object.fromEntries(GOSHWARA_GRAINS.map((g) => [g, { opening: "", received: "" }])) as StockDraft;
+/** Opening and received per item key, as typed (or filled from the register). */
+type StockDraft = Record<string, { opening: string; received: string }>;
 
 /** "2025-03-05" -> "05-Mar", as on the paper goshwara. */
 const dayLabel = (date: string) =>
@@ -22,7 +21,8 @@ const dayLabel = (date: string) =>
  * Reports → Goshwara: the day-wise stock register (date, PHH units, cards,
  * opening, online given, remain stock) for one shop and one month. The month's
  * opening and received come from the government stock register and can be
- * corrected here; the day-wise figures come from the transactions.
+ * corrected here; the day-wise figures come from the transactions. Its item
+ * columns are whatever the register and the transactions hold that month.
  */
 export function DailyGoshwara({
   transactions, customers, monthFilter, monthLabel, scopeLabel, aggregateMode, viewFpsId, printHidden, onPrint,
@@ -41,27 +41,28 @@ export function DailyGoshwara({
 }) {
   const { t } = useTranslation();
   const enabled = monthFilter !== "ALL" && !aggregateMode;
-  const [draft, setDraft] = useState<StockDraft>(emptyDraft);
+  const [draft, setDraft] = useState<StockDraft>({});
   const [registerFound, setRegisterFound] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     const [year, month] = monthFilter.split("-");
-    setDraft(emptyDraft());
+    setDraft({});
     setRegisterFound(null);
     apiFetch(withView(`/api/inventory/gov-stock?year=${year}&month=${month}`, viewFpsId))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { entries?: GovStockRegisterEntry[] } | null) => {
         if (cancelled) return;
-        const figures = govStockByCommodity(data?.entries ?? []);
-        const found = GOSHWARA_GRAINS.some((g) => figures.has(g));
-        setRegisterFound(found);
-        if (!found) return;
-        setDraft(Object.fromEntries(GOSHWARA_GRAINS.map((g) => {
-          const f = figures.get(g);
-          return [g, { opening: f ? String(f.opening) : "", received: f ? String(f.received) : "" }];
-        })) as StockDraft);
+        const entries = data?.entries ?? [];
+        // Learn the register's names and units for items without a column.
+        for (const e of entries) itemKey(e.commodity, e.unit);
+        const figures = govStockByCommodity(entries);
+        // Only items allotted, received or issued that month get a column; one
+        // merely holding old stock (opening only) stays out.
+        const withStock = Array.from(figures.entries()).filter(([, f]) => f.allotted || f.received || f.issued);
+        setRegisterFound(withStock.length > 0);
+        setDraft(Object.fromEntries(withStock.map(([key, f]) => [key, { opening: String(f.opening), received: String(f.received) }])));
       })
       .catch(() => { if (!cancelled) setRegisterFound(false); });
     return () => { cancelled = true; };
@@ -73,21 +74,24 @@ export function DailyGoshwara({
   );
 
   const goshwara = useMemo(() => {
-    const stock = Object.fromEntries(GOSHWARA_GRAINS.map((g) => [
-      g, { opening: Number(draft[g].opening) || 0, received: Number(draft[g].received) || 0 },
-    ])) as Record<GoshwaraGrain, { opening: number; received: number }>;
+    const stock = Object.fromEntries(Object.entries(draft).map(([g, d]) => [
+      g, { opening: Number(d.opening) || 0, received: Number(d.received) || 0 },
+    ]));
     return buildDailyGoshwara(transactions, memberCountBySrc, stock);
   }, [transactions, memberCountBySrc, draft]);
 
-  // Jowar is only issued some months; keep its columns out when there is none.
-  const grains = GOSHWARA_GRAINS.filter(
-    (g) => g !== "jowar" || goshwara.start.jowar.total > 0 || goshwara.totals.given.jowar > 0
-  );
-  const grainLabel = (g: GoshwaraGrain) => t(`transactions.${g}`);
+  // Only the items with stock or issued that month get columns (an item the
+  // month has nothing of, e.g. jowar some months, stays out; a new one comes in).
+  const grains = goshwara.items;
+  const grainLabel = (g: string) => {
+    const unit = itemUnit(g);
+    return unit && unit !== "Kg" ? `${itemLabel(g, t)} (${unit})` : itemLabel(g, t);
+  };
   const kg = (n: number) => formatNumber(n);
 
-  const setStock = (g: GoshwaraGrain, field: "opening" | "received", value: string) =>
-    setDraft((prev) => ({ ...prev, [g]: { ...prev[g], [field]: value } }));
+  // A field emptied while typing keeps its column: it stays in the draft as "".
+  const setStock = (g: string, field: "opening" | "received", value: string) =>
+    setDraft((prev) => ({ ...prev, [g]: { opening: prev[g]?.opening ?? "", received: prev[g]?.received ?? "", [field]: value } }));
 
   const th = "border border-gray-300 px-2 py-1.5 font-semibold text-center";
   const td = "border border-gray-200 px-2 py-1.5 text-right font-mono";
@@ -127,7 +131,7 @@ export function DailyGoshwara({
                           min={0}
                           step="any"
                           inputMode="decimal"
-                          value={draft[g][field]}
+                          value={draft[g]?.[field] ?? ""}
                           onChange={(e) => setStock(g, field, e.target.value)}
                           placeholder="0"
                           aria-label={`${grainLabel(g)} ${field}`}

@@ -1,14 +1,8 @@
 import type { MachineDistribution, MachineDistributionEntries } from "@/types";
+import { itemUnit, sortItemKeys } from "@/lib/commodities";
 
-/** Items the summary covers: every item a transaction carries. */
-export const MACHINE_ITEMS = [
-  { key: "wheat", unit: "Kg" },
-  { key: "rice", unit: "Kg" },
-  { key: "sugar", unit: "Kg" },
-  { key: "jowar", unit: "Kg" },
-  { key: "saree", unit: "Pkts" },
-] as const;
-export type MachineItemKey = (typeof MACHINE_ITEMS)[number]["key"];
+/** An item key (see lib/commodities). */
+export type MachineItemKey = string;
 
 export interface MachineRow {
   item: MachineItemKey;
@@ -28,20 +22,8 @@ export interface MachineRow {
 const round = (n: number) => Math.round(n * 100) / 100;
 const monthIndex = (year: string | number, month: string | number) => Number(year) * 12 + Number(month);
 
-/**
- * One month of the machine distribution summary. Each item's opening is the
- * closing of the latest earlier saved month that had it; only an item's very
- * first month uses an entered opening. Closing = opening + allotted −
- * distributed. `entries` overrides the saved figures for the month (the
- * unsaved form), so the closing updates while typing.
- */
-export function machineMonth(
-  records: Pick<MachineDistribution, "year" | "month" | "entries">[],
-  year: string,
-  month: string,
-  entries?: MachineDistributionEntries
-): MachineRow[] {
-  const target = monthIndex(year, month);
+/** Each item's closing as of the latest saved month before the given one. */
+function carriedClosings(records: Pick<MachineDistribution, "year" | "month" | "entries">[], target: number): Map<string, number> {
   const carried = new Map<string, number>();
   const earlier = records
     .filter((r) => monthIndex(r.year, r.month) < target)
@@ -52,16 +34,55 @@ export function machineMonth(
       carried.set(item, round(opening + (e.allotted || 0) - (e.distributed || 0)));
     }
   }
+  return carried;
+}
 
+/**
+ * The items a month's summary has rows for — never a fixed list: only items
+ * distributed or allotted that month, i.e. the month's data (`dataItems`)
+ * and anything saved for the month with an allotted or distributed figure.
+ * Stock merely left over from earlier months doesn't give an item a row
+ * (its balance still carries into the opening when it comes back).
+ */
+export function machineItems(
+  records: Pick<MachineDistribution, "year" | "month" | "entries">[],
+  year: string,
+  month: string,
+  dataItems: string[]
+): MachineItemKey[] {
+  const target = monthIndex(year, month);
+  const own = records.find((r) => monthIndex(r.year, r.month) === target)?.entries ?? {};
+  const saved = Object.entries(own)
+    .filter(([, e]) => e.allotted || e.distributed)
+    .map(([k]) => k);
+  return sortItemKeys([...dataItems, ...saved]);
+}
+
+/**
+ * One month of the machine distribution summary, for the given items. Each
+ * item's opening is the closing of the latest earlier saved month that had
+ * it; only an item's very first month uses an entered opening. Closing =
+ * opening + allotted − distributed. `entries` overrides the saved figures for
+ * the month (the unsaved form), so the closing updates while typing.
+ */
+export function machineMonth(
+  records: Pick<MachineDistribution, "year" | "month" | "entries">[],
+  year: string,
+  month: string,
+  items: MachineItemKey[],
+  entries?: MachineDistributionEntries
+): MachineRow[] {
+  const target = monthIndex(year, month);
+  const carried = carriedClosings(records, target);
   const own = entries ?? records.find((r) => monthIndex(r.year, r.month) === target)?.entries ?? {};
-  return MACHINE_ITEMS.map(({ key, unit }) => {
+  return items.map((key) => {
     const e = own[key];
     const openingCarried = carried.has(key);
     const opening = round(openingCarried ? carried.get(key)! : e?.opening ?? 0);
     const allotted = round(e?.allotted || 0);
     const distributed = round(e?.distributed || 0);
     return {
-      item: key, unit, opening, openingCarried, allotted,
+      item: key, unit: itemUnit(key), opening, openingCarried, allotted,
       permitNo: e?.permitNo ?? "", permitDate: e?.permitDate ?? "",
       distributed, closing: round(opening + allotted - distributed),
     };

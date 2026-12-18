@@ -4,16 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { formatDate, formatNumber } from "@/lib/utils";
-import { machineMonth, MACHINE_ITEMS, type MachineItemKey } from "@/lib/machineDistribution";
+import { machineItems, machineMonth, type MachineItemKey } from "@/lib/machineDistribution";
+import { itemKey, itemLabel, itemsIn } from "@/lib/commodities";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import type { MachineDistribution, MachineDistributionEntries } from "@/types";
+import type { GovStockRegisterEntry, MachineDistribution, MachineDistributionEntries, Transaction } from "@/types";
 
 type NumberField = "opening" | "allotted" | "distributed";
 type Field = NumberField | "permitNo" | "permitDate";
 type Draft = Record<MachineItemKey, Record<Field, string>>;
 
-const toDraft = (entries: MachineDistributionEntries | undefined): Draft =>
-  Object.fromEntries(MACHINE_ITEMS.map(({ key }) => {
+const blankRow = (): Record<Field, string> => ({ opening: "", allotted: "", permitNo: "", permitDate: "", distributed: "" });
+
+const toDraft = (entries: MachineDistributionEntries | undefined, items: MachineItemKey[]): Draft =>
+  Object.fromEntries(items.map((key) => {
     const e = entries?.[key];
     return [key, {
       opening: e?.opening === null || e?.opening === undefined ? "" : String(e.opening),
@@ -24,14 +27,17 @@ const toDraft = (entries: MachineDistributionEntries | undefined): Draft =>
     }];
   })) as Draft;
 
-const toEntries = (draft: Draft): MachineDistributionEntries =>
-  Object.fromEntries(MACHINE_ITEMS.map(({ key }) => [key, {
-    opening: draft[key].opening.trim() === "" ? null : Number(draft[key].opening) || 0,
-    allotted: Number(draft[key].allotted) || 0,
-    permitNo: draft[key].permitNo.trim(),
-    permitDate: draft[key].permitDate,
-    distributed: Number(draft[key].distributed) || 0,
-  }]));
+const toEntries = (draft: Draft, items: MachineItemKey[]): MachineDistributionEntries =>
+  Object.fromEntries(items.map((key) => {
+    const d = draft[key] ?? blankRow();
+    return [key, {
+      opening: d.opening.trim() === "" ? null : Number(d.opening) || 0,
+      allotted: Number(d.allotted) || 0,
+      permitNo: d.permitNo.trim(),
+      permitDate: d.permitDate,
+      distributed: Number(d.distributed) || 0,
+    }];
+  }));
 
 /** "2026-11-03" -> "03-11-2026"; blank stays a dash. */
 const permitDateLabel = (iso: string) => (iso ? iso.split("-").reverse().join("-") : "—");
@@ -41,10 +47,14 @@ const permitDateLabel = (iso: string) => (iso ? iso.split("-").reverse().join("-
  * (allotted by govt, distributed to customers), saved per FPS per month.
  * Openings and closings are worked out: each month opens with the previous
  * saved month's closing, so the dealer only enters an opening the first time.
+ * Its rows are the items in the month's data (distributed, or in the
+ * government register), never a fixed list.
  */
 export function MachineDistributionTab({
-  monthFilter, monthLabel, scopeLabel, readOnly, aggregateMode, viewFpsId,
+  monthTransactions, monthFilter, monthLabel, scopeLabel, readOnly, aggregateMode, viewFpsId,
 }: {
+  /** The whole month's transactions, every scheme: the items distributed. */
+  monthTransactions: Transaction[];
   /** "YYYY-MM" or "ALL". */
   monthFilter: string;
   monthLabel: string;
@@ -60,7 +70,8 @@ export function MachineDistributionTab({
 
   const [records, setRecords] = useState<MachineDistribution[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [draft, setDraft] = useState<Draft>(() => toDraft(undefined));
+  const [draft, setDraft] = useState<Draft>({});
+  const [registerItems, setRegisterItems] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
@@ -75,20 +86,53 @@ export function MachineDistributionTab({
     return () => { cancelled = true; };
   }, [aggregateMode, viewFpsId]);
 
+  // Items the government register shows allotted, received or issued that month
+  // (an item only holding old stock gets no row).
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    setRegisterItems([]);
+    apiFetch(withView(`/api/inventory/gov-stock?year=${year}&month=${month}`, viewFpsId))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { entries?: GovStockRegisterEntry[] } | null) => {
+        if (cancelled) return;
+        const withStock = (data?.entries ?? []).filter(
+          (e) => e.alloted || e.receivedRegular || e.receivedExtra || e.receivedMoved || e.issued
+        );
+        setRegisterItems(withStock.map((e) => itemKey(e.commodity, e.unit)));
+      })
+      .catch(() => { /* Non-fatal: the rows then come from the transactions and saved months. */ });
+    return () => { cancelled = true; };
+  }, [enabled, year, month, viewFpsId]);
+
   const saved = records.find((r) => r.year === year && Number(r.month) === Number(month));
+
+  const items = useMemo(
+    () => machineItems(records, year, month, [...itemsIn(monthTransactions), ...registerItems]),
+    [records, year, month, monthTransactions, registerItems]
+  );
 
   // A saved month opens read-only; an empty one opens ready to fill.
   useEffect(() => {
-    setDraft(toDraft(saved?.entries));
     setEditing(!saved && !readOnly);
   }, [saved, readOnly]);
+
+  // The form holds a row for every item shown; typed values survive new items arriving.
+  useEffect(() => {
+    setDraft((prev) => {
+      const fresh = toDraft(saved?.entries, items);
+      if (!editing) return fresh;
+      for (const key of items) if (prev[key]) fresh[key] = prev[key];
+      return fresh;
+    });
+  }, [saved, items, editing]);
 
   // A "Saved" note belongs to the month it was saved for.
   useEffect(() => setStatus("idle"), [monthFilter, viewFpsId]);
 
   const rows = useMemo(
-    () => (enabled ? machineMonth(records, year, month, editing ? toEntries(draft) : undefined) : []),
-    [enabled, records, year, month, editing, draft]
+    () => (enabled ? machineMonth(records, year, month, items, editing ? toEntries(draft, items) : undefined) : []),
+    [enabled, records, year, month, items, editing, draft]
   );
 
   const previousMonth = useMemo(() => {
@@ -98,7 +142,7 @@ export function MachineDistributionTab({
 
   const setValue = (item: MachineItemKey, field: Field, value: string) => {
     setStatus("idle");
-    setDraft((prev) => ({ ...prev, [item]: { ...prev[item], [field]: value } }));
+    setDraft((prev) => ({ ...prev, [item]: { ...(prev[item] ?? blankRow()), [field]: value } }));
   };
 
   const save = async () => {
@@ -107,7 +151,7 @@ export function MachineDistributionTab({
       const res = await apiFetch("/api/machine-distribution", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ year, month, entries: toEntries(draft) }),
+        body: JSON.stringify({ year, month, entries: toEntries(draft, items) }),
       });
       if (!res.ok) throw new Error();
       const { record } = (await res.json()) as { record: MachineDistribution };
@@ -120,7 +164,7 @@ export function MachineDistributionTab({
   };
 
   const cancel = () => {
-    setDraft(toDraft(saved?.entries));
+    setDraft(toDraft(saved?.entries, items));
     setEditing(false);
     setStatus("idle");
   };
@@ -131,7 +175,7 @@ export function MachineDistributionTab({
       min={0}
       step="any"
       inputMode="decimal"
-      value={draft[item][field]}
+      value={draft[item]?.[field] ?? ""}
       onChange={(e) => setValue(item, field, e.target.value)}
       placeholder="0"
       aria-label={label}
@@ -143,7 +187,7 @@ export function MachineDistributionTab({
     <input
       type={field === "permitDate" ? "date" : "text"}
       maxLength={field === "permitNo" ? 50 : undefined}
-      value={draft[item][field]}
+      value={draft[item]?.[field] ?? ""}
       onChange={(e) => setValue(item, field, e.target.value)}
       aria-label={label}
       className={`input-field ${field === "permitDate" ? "w-36" : "w-32"} py-1`}
@@ -184,8 +228,13 @@ export function MachineDistributionTab({
                 </tr>
               </thead>
               <tbody>
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-gray-400">{t("reports.noItemsThisMonth")}</td>
+                  </tr>
+                )}
                 {rows.map((row, i) => {
-                  const name = t(`transactions.${row.item}`);
+                  const name = itemLabel(row.item, t);
                   const cell = `px-4 ${editing ? "py-2" : "py-3"} text-right font-mono`;
                   return (
                     <tr key={row.item} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>

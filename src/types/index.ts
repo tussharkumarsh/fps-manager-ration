@@ -131,6 +131,12 @@ export interface Transaction {
   amount: number;
   portability: string;
   authTransTime?: string;
+  /**
+   * Quantities of commodities the portal sent that have no column above
+   * (e.g. a new scheme item), keyed by the portal's name. Read items through
+   * lib/commodities (txItems), never by listing fields by hand.
+   */
+  extraItems?: Record<string, number>;
   customerName?: string;
   monthDate?: string;
   /**
@@ -175,21 +181,12 @@ export interface DailySummary {
   date: string;
   /** Distinct PHH ration cards served, whatever they took. */
   phhFamilies: number;
-  phhWheat: number;
-  phhRice: number;
-  phhSugar: number;
-  phhJowar: number;
   /** Distinct AAY ration cards served, whatever they took. */
   aayFamilies: number;
-  aayWheat: number;
-  aayRice: number;
-  aaySugar: number;
-  aaySaree: number;
-  aayJowar: number;
-  totalWheat: number;
-  totalRice: number;
-  totalSugar: number;
-  totalJowar: number;
+  /** Quantity per item key (see lib/commodities) given to PHH, AAY, and in all. Items with nothing are absent. */
+  phh: Record<string, number>;
+  aay: Record<string, number>;
+  total: Record<string, number>;
   totalAmount: number;
   totalTransactions: number;
   /** Distinct ration cards (families) served — a family with two visits counts once. */
@@ -197,11 +194,6 @@ export interface DailySummary {
 }
 
 export interface MonthlyStats {
-  totalWheat: number;
-  totalRice: number;
-  totalSugar: number;
-  totalSaree: number;
-  totalJowar: number;
   authCount: number;
   otpCount: number;
   irisCount: number;
@@ -209,17 +201,20 @@ export interface MonthlyStats {
 
 export interface ChartDataPoint {
   date: string;
-  wheat: number;
-  rice: number;
-  sugar: number;
-  jowar: number;
+  /** Quantity per item key handed out that day. */
+  items: Record<string, number>;
   phh: number;
   aay: number;
 }
 
 /** A commodity's stock for a ration month (or all months), from the backend's saved data. */
 export interface StockFigure {
-  key: "wheat" | "rice" | "sugar" | "jowar" | "saree";
+  /** Item key (see lib/commodities): "wheat", "rice", … or e.g. "wheat-pmgkay". */
+  key: string;
+  /** The commodity's name as the portal gives it. */
+  name?: string;
+  /** Unit as the register gives it ("" when unknown). */
+  unit?: string;
   /** "register": the government's stock register; "allotment": only the SCM allotment is known; "mixed": dealers differ. */
   source: "register" | "allotment" | "mixed";
   allotted: number;

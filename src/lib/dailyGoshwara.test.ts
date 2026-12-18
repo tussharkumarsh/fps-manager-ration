@@ -61,3 +61,14 @@ test("no transactions leaves the starting stock as the closing", () => {
   assert.deepEqual(g.rows, []);
   assert.deepEqual(g.closing, { wheat: 4383.12, jowar: 0, rice: 6334.84 });
 });
+
+test("columns are the month's items: a new commodity comes in, one with nothing stays out", () => {
+  const g = buildDailyGoshwara(
+    [{ srcNo: "P1", scheme: "PHH", date: "2025-03-05 10:00", wheat: 5, extraItems: { "Wheat-PMGKAY": 2 } }],
+    new Map([["P1", 1]]),
+    { wheat: { opening: 0, received: 100 } }
+  );
+  assert.deepEqual(g.items, ["wheat", "wheat-pmgkay"]);
+  assert.deepEqual(g.totals.given, { wheat: 5, "wheat-pmgkay": 2 });
+  assert.deepEqual(g.closing, { wheat: 95, "wheat-pmgkay": -2 });
+});

@@ -3,7 +3,8 @@
 import { Fragment, useMemo, useState } from "react";
 import { Badge, MiniStat } from "@/components/ui";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
-import { itemsOf, monthlyTransactionBreakdown, multiTransactionFamilies, type ItemField } from "@/lib/multiTransactions";
+import { itemsOf, monthlyTransactionBreakdown, multiTransactionFamilies } from "@/lib/multiTransactions";
+import { itemLabel as labelOf, txQty } from "@/lib/commodities";
 import { cn, formatDate, formatMonth, formatNumber, dateOnly, groupBy, rationMonth } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, Transaction } from "@/types";
@@ -30,13 +31,7 @@ export function MultiTransactionReport({
   const [scheme, setScheme] = useState<string>("ALL");
   const [shopFilter, setShopFilter] = useState<ShopFilter>("ALL");
 
-  const itemLabel: Record<ItemField, string> = {
-    wheat: t("transactions.wheat"),
-    rice: t("transactions.rice"),
-    sugar: t("transactions.sugar"),
-    jowar: t("transactions.jowar"),
-    saree: t("transactions.saree"),
-  };
+  const itemLabel = (key: string) => labelOf(key, t);
 
   const nameOf = useMemo(() => new Map(customers.map((c) => [c.srcNo, c.name])), [customers]);
   const cardOf = useMemo(() => new Map(customers.map((c) => [c.srcNo, c])), [customers]);
@@ -184,7 +179,7 @@ export function MultiTransactionReport({
                             {itemsOf(tx).length === 0 ? "—" : itemsOf(tx).map((f) => (
                               <span key={f} className={cn("inline-block mr-2 whitespace-nowrap",
                                 fam.repeatedItems.includes(f) && "font-semibold text-amber-700")}>
-                                {itemLabel[f]} {qty(tx[f])}
+                                {itemLabel(f)} {qty(txQty(tx, f))}
                               </span>
                             ))}
                           </td>
@@ -194,7 +189,7 @@ export function MultiTransactionReport({
                                 ? <span className="text-gray-400">—</span>
                                 : fam.repeatedItems.map((f) => (
                                   <span key={f} className="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">
-                                    {itemLabel[f]} {qty(fam.totals[f] || 0)}
+                                    {itemLabel(f)} {qty(fam.totals[f] || 0)}
                                   </span>
                                 ))}
                             </td>

@@ -20,6 +20,7 @@ import { isNotInLatestFile, latestBySource } from "@/lib/fpsSummary";
 import { inVisibleSchemes, schemeOf } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
 import SchemeFilterNote from "@/components/schemes/SchemeFilterNote";
+import { itemLabel, itemsIn, sumItems } from "@/lib/commodities";
 
 const PAGE_SIZE = 25;
 
@@ -174,11 +175,9 @@ export default function CustomersPage() {
         ...c,
         homeFps: latestHomeFps(allTxns),
         txnCount: txns.length,
-        totalWheat: txns.reduce((s, t) => s + t.wheat, 0),
-        totalRice: txns.reduce((s, t) => s + t.rice, 0),
-        totalSugar: txns.reduce((s, t) => s + t.sugar, 0),
-        totalSaree: txns.reduce((s, t) => s + t.saree, 0),
-        totalJowar: txns.reduce((s, t) => s + t.jowar, 0),
+        /** Per item key, whatever items the card took (see lib/commodities). */
+        itemTotals: sumItems(txns),
+        takenItems: itemsIn(txns),
         totalAmount: txns.reduce((s, t) => s + t.amount, 0),
         lastDispatched: lastDispatchedMonth(allTxns) || "—",
       };
@@ -323,13 +322,6 @@ export default function CustomersPage() {
   const monthPct = activeCount > 0 ? (activeWhoTook.month / activeCount) * 100 : 0;
   const colCount = showDealerColumn ? 13 : 12;
   const importFailed = importResult.startsWith("Error") || importResult.startsWith("Import failed");
-  const items = [
-    { key: "totalWheat", label: t("transactions.wheat") },
-    { key: "totalRice", label: t("transactions.rice") },
-    { key: "totalSugar", label: t("transactions.sugar") },
-    { key: "totalJowar", label: t("transactions.jowar") },
-    { key: "totalSaree", label: t("transactions.saree") },
-  ] as const;
 
   return (
     <div className="p-6 space-y-5">
@@ -494,7 +486,7 @@ export default function CustomersPage() {
                   const loaded = c.members?.length ? c.members : membersByCard[memberKey(dealer)];
                   const members = Array.isArray(loaded) ? loaded : [];
                   const memberTotal = c.memberCount || c.members?.length || 0;
-                  const taken = items.filter((it) => c[it.key] > 0);
+                  const taken = c.takenItems;
                   return (
                     <Fragment key={`${dealer.dealerName || ""}-${c.srcNo}`}>
                       <tr
@@ -566,10 +558,10 @@ export default function CustomersPage() {
                         <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-600">{c.lastDispatched}</td>
                         <td className="px-3 py-2.5 text-right font-mono text-xs">{c.txnCount}</td>
                         <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-600">
-                          {taken.length === 0 ? <span className="text-gray-300">—</span> : taken.map((it, k) => (
-                            <span key={it.key}>
+                          {taken.length === 0 ? <span className="text-gray-300">—</span> : taken.map((key, k) => (
+                            <span key={key}>
                               {k > 0 && <span className="text-gray-300"> · </span>}
-                              {it.label} <b className="font-mono text-gray-800">{formatNumber(c[it.key])}</b>
+                              {itemLabel(key, t)} <b className="font-mono text-gray-800">{formatNumber(c.itemTotals[key])}</b>
                             </span>
                           ))}
                         </td>

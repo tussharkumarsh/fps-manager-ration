@@ -14,6 +14,7 @@ export interface GovStockFigures {
 const ALIASES: Record<string, string> = {
   frice: "rice",
   "f.rice": "rice",
+  "f rice": "rice",
   "fortified rice": "rice",
   "saree kit": "saree",
 };

@@ -21,15 +21,10 @@ import { useTranslation } from "@/lib/i18n/useTranslation";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import type { Customer, StockFigure, Transaction } from "@/types";
+import { itemKey, itemLabel, itemsIn, itemUnit, normalizeUnit } from "@/lib/commodities";
 
-
-const STOCK_ITEMS = [
-  { key: "wheat", unit: "Kg" },
-  { key: "rice", unit: "Kg" },
-  { key: "sugar", unit: "Kg" },
-  { key: "jowar", unit: "Kg" },
-  { key: "saree", unit: "Pcs" },
-] as const;
+/** Bar colours for the daily item chart, by position (any number of items). */
+const ITEM_COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#dc2626", "#4f46e5", "#ca8a04"];
 
 /** Saved stock figures for a ration month ("YYYY-MM") or "ALL"; null while loading or when they can't be read. */
 function useStock(monthFilter: string, viewingFpsId: string | undefined, ready: boolean) {
@@ -108,6 +103,8 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => calculateMonthlyStats(scopedTransactions), [scopedTransactions]);
   const chartData = useMemo(() => calculateChartData(scopedTransactions), [scopedTransactions]);
+  // One bar per item handed out in the period, whatever the items are.
+  const chartItems = useMemo(() => itemsIn(scopedTransactions), [scopedTransactions]);
 
   // Family figures are matched against Customer Master: distinct ration
   // cards, never transaction counts. familySummary itself separates active,
@@ -197,11 +194,11 @@ export default function DashboardPage() {
       </div>
       {stock && (
         <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-3">
-          {STOCK_ITEMS.map((item) => {
-            const f = stock.find((x) => x.key === item.key);
-            if (!f) return null;
+          {/* Every commodity the saved data has for the period; one with nothing at all isn't sent. */}
+          {stock.filter((f) => f.allotted || f.opening || f.received || f.distributed || f.closing).map((f) => {
+            const key = f.name ? itemKey(f.name, f.unit) || f.key : f.key;
             return (
-              <StockCard key={item.key} name={t(`transactions.${item.key}`)} unit={item.unit}
+              <StockCard key={f.key} name={itemLabel(key, t)} unit={itemUnit(key) || normalizeUnit(f.unit || "")}
                 received={f.received} distributed={f.distributed} balance={f.closing} balanceLabel={t("inventory.remaining")}
                 source={f.source}
                 opening={f.source !== "allotment" && monthFilter !== "ALL" ? f.opening : undefined}
@@ -298,10 +295,10 @@ export default function DashboardPage() {
                 <YAxis {...axis} />
                 <Tooltip {...tip} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="wheat" fill="#2563eb" name={t("transactions.wheat")} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="rice" fill="#059669" name={t("transactions.rice")} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="sugar" fill="#d97706" name={t("transactions.sugar")} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="jowar" fill="#7c3aed" name={t("transactions.jowar")} radius={[4, 4, 0, 0]} />
+                {chartItems.map((key, i) => (
+                  <Bar key={key} dataKey={(d: { items: Record<string, number> }) => d.items[key] ?? 0}
+                    fill={ITEM_COLORS[i % ITEM_COLORS.length]} name={itemLabel(key, t)} radius={[4, 4, 0, 0]} />
+                ))}
               </BarChart>
             ) : (
               <LineChart data={chartData}>

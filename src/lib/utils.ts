@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import type { Transaction, DailySummary, MonthlyStats, ChartDataPoint, Customer } from "@/types";
+import { txItems } from "./commodities";
 
 export function cn(...inputs: ClassValue[]) {
   return clsx(inputs);
@@ -61,25 +62,16 @@ export function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, 
 }
 
 export function calculateMonthlyStats(transactions: Transaction[]): MonthlyStats {
-  const totalWheat = transactions.reduce((s, t) => s + t.wheat, 0);
-  const totalRice = transactions.reduce((s, t) => s + t.rice, 0);
-  const totalSugar = transactions.reduce((s, t) => s + t.sugar, 0);
-  const totalSaree = transactions.reduce((s, t) => s + t.saree, 0);
-  const totalJowar = transactions.reduce((s, t) => s + t.jowar, 0);
-  const authCount = transactions.filter((t) => t.availType === "Authenticated").length;
-  const otpCount = transactions.filter((t) => t.availType === "OTP").length;
-  const irisCount = transactions.filter((t) => t.availType === "IRIS").length;
-
   return {
-    totalWheat,
-    totalRice,
-    totalSugar,
-    totalSaree,
-    totalJowar,
-    authCount,
-    otpCount,
-    irisCount,
+    authCount: transactions.filter((t) => t.availType === "Authenticated").length,
+    otpCount: transactions.filter((t) => t.availType === "OTP").length,
+    irisCount: transactions.filter((t) => t.availType === "IRIS").length,
   };
+}
+
+/** Adds one transaction's items into a per-item total. */
+function addItems(into: Record<string, number>, t: Transaction) {
+  for (const [k, q] of Object.entries(txItems(t))) into[k] = (into[k] || 0) + q;
 }
 
 export function calculateDailySummary(transactions: Transaction[]): DailySummary[] {
@@ -92,20 +84,10 @@ export function calculateDailySummary(transactions: Transaction[]): DailySummary
       byDate[d] = {
         date: d,
         phhFamilies: 0,
-        phhWheat: 0,
-        phhRice: 0,
-        phhSugar: 0,
-        phhJowar: 0,
         aayFamilies: 0,
-        aayWheat: 0,
-        aayRice: 0,
-        aaySugar: 0,
-        aaySaree: 0,
-        aayJowar: 0,
-        totalWheat: 0,
-        totalRice: 0,
-        totalSugar: 0,
-        totalJowar: 0,
+        phh: {},
+        aay: {},
+        total: {},
         totalAmount: 0,
         totalTransactions: 0,
         totalFamilies: 0,
@@ -119,25 +101,10 @@ export function calculateDailySummary(transactions: Transaction[]): DailySummary
     byDate[d].phhFamilies = cards.phh.size;
     byDate[d].aayFamilies = cards.aay.size;
 
-    byDate[d].totalWheat += t.wheat;
-    byDate[d].totalRice += t.rice;
-    byDate[d].totalSugar += t.sugar;
-    byDate[d].totalJowar += t.jowar;
+    addItems(byDate[d].total, t);
+    addItems(byDate[d][t.scheme === "PHH" ? "phh" : "aay"], t);
     byDate[d].totalAmount += t.amount;
     byDate[d].totalTransactions += 1;
-
-    if (t.scheme === "PHH") {
-      byDate[d].phhWheat += t.wheat;
-      byDate[d].phhRice += t.rice;
-      byDate[d].phhSugar += t.sugar;
-      byDate[d].phhJowar += t.jowar;
-    } else {
-      byDate[d].aayWheat += t.wheat;
-      byDate[d].aayRice += t.rice;
-      byDate[d].aaySugar += t.sugar;
-      byDate[d].aaySaree += t.saree;
-      byDate[d].aayJowar += t.jowar;
-    }
   });
 
   return Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
@@ -148,11 +115,8 @@ export function calculateChartData(transactions: Transaction[]): ChartDataPoint[
 
   transactions.forEach((t) => {
     const d = t.date.split(" ")[0];
-    if (!byDate[d]) byDate[d] = { date: d, wheat: 0, rice: 0, sugar: 0, jowar: 0, phh: 0, aay: 0 };
-    byDate[d].wheat += t.wheat;
-    byDate[d].rice += t.rice;
-    byDate[d].sugar += t.sugar;
-    byDate[d].jowar += t.jowar;
+    if (!byDate[d]) byDate[d] = { date: d, items: {}, phh: 0, aay: 0 };
+    addItems(byDate[d].items, t);
     if (t.scheme === "PHH") byDate[d].phh++;
     else byDate[d].aay++;
   });

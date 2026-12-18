@@ -7,6 +7,10 @@ import { countFamilies, dateOnly, formatDate, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { Customer, ManualGoshwara, Transaction } from "@/types";
 import { DailyGoshwara } from "./DailyGoshwara";
+import { itemLabelWithUnit, itemsIn, sortItemKeys, txQty } from "@/lib/commodities";
+
+/** Goshwara rows that aren't items. */
+const COUNT_ROWS = ["families", "portability", "activeDays"];
 
 /**
  * Reports → Goshwara: the month's summary computed from transactions, beside
@@ -31,28 +35,6 @@ export function GoshwaraTab({
 }) {
   const { t } = useTranslation();
 
-  const goshwaraRows = useMemo(() => {
-    const phh = scopedTransactions.filter((tx) => tx.scheme === "PHH");
-    const aay = scopedTransactions.filter((tx) => tx.scheme === "AAY");
-    const days = (txs: Transaction[]) => new Set(txs.map((tx) => dateOnly(tx.date))).size;
-    const portability = (txs: Transaction[]) => txs.filter((tx) => tx.portability !== "Self").length;
-    const row = (key: string, label: string, count: (txs: Transaction[]) => number) =>
-      // The total is counted over both schemes together: a day both were
-      // served on is one day, so it isn't the two columns added up.
-      ({ key, label, phh: count(phh), aay: count(aay), total: count(scopedTransactions) });
-    const qty = (item: "wheat" | "rice" | "sugar" | "jowar" | "saree") => (txs: Transaction[]) => txs.reduce((s, tx) => s + tx[item], 0);
-    return [
-      row("families", t("reports.familiesServed"), countFamilies),
-      row("wheat", t("reports.wheatDistributed"), qty("wheat")),
-      row("rice", t("reports.riceDistributed"), qty("rice")),
-      row("sugar", `${t("transactions.sugar")} (Kg)`, qty("sugar")),
-      row("jowar", `${t("transactions.jowar")} (Kg)`, qty("jowar")),
-      row("saree", `${t("transactions.saree")} (Pkts)`, qty("saree")),
-      row("portability", t("reports.portabilityTxns"), portability),
-      row("activeDays", t("reports.activeDays"), days),
-    ];
-  }, [scopedTransactions, t]);
-
   // Manual goshwara: hand-entered figures for the selected month, stored per
   // FPS per month and shown beside the one computed from transactions.
   const manualEnabled = monthFilter !== "ALL" && !aggregateMode;
@@ -75,6 +57,30 @@ export function GoshwaraTab({
     setSavedManual(g);
     setManualEditing(!g);
   };
+
+  // One row per item the period's data has — distributed, or written in the
+  // saved manual goshwara — never a fixed list.
+  const goshwaraRows = useMemo(() => {
+    const phh = scopedTransactions.filter((tx) => tx.scheme === "PHH");
+    const aay = scopedTransactions.filter((tx) => tx.scheme === "AAY");
+    const days = (txs: Transaction[]) => new Set(txs.map((tx) => dateOnly(tx.date))).size;
+    const portability = (txs: Transaction[]) => txs.filter((tx) => tx.portability !== "Self").length;
+    const row = (key: string, label: string, count: (txs: Transaction[]) => number) =>
+      // The total is counted over both schemes together: a day both were
+      // served on is one day, so it isn't the two columns added up.
+      ({ key, label, phh: count(phh), aay: count(aay), total: count(scopedTransactions) });
+    const qty = (item: string) => (txs: Transaction[]) => txs.reduce((s, tx) => s + txQty(tx, item), 0);
+    const manualItems = Object.entries(savedManual?.entries ?? {})
+      .filter(([key, v]) => !COUNT_ROWS.includes(key) && (v.phh || v.aay))
+      .map(([key]) => key);
+    const items = sortItemKeys([...itemsIn(scopedTransactions), ...manualItems]);
+    return [
+      row("families", t("reports.familiesServed"), countFamilies),
+      ...items.map((item) => row(item, itemLabelWithUnit(item, t), qty(item))),
+      row("portability", t("reports.portabilityTxns"), portability),
+      row("activeDays", t("reports.activeDays"), days),
+    ];
+  }, [scopedTransactions, savedManual, t]);
 
   const cancelManualEdit = () => {
     applyManual(savedManual);
