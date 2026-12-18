@@ -12,7 +12,7 @@ export interface DailyGoshwaraRow {
   date: string;
   /** PHH units served: members of each PHH card served that day (AAY is issued per card). */
   units: number;
-  /** Cards served (transactions) that day, both schemes. */
+  /** Cards (families) served that day, both schemes: a card served twice that day counts once. */
   cards: number;
   opening: GrainFigures;
   given: GrainFigures;
@@ -25,6 +25,7 @@ export interface DailyGoshwara {
   /** Opening (last month's balance) + received = stock the month starts with. */
   start: Record<string, { opening: number; received: number; total: number }>;
   rows: DailyGoshwaraRow[];
+  /** `cards` is the families served in the month, each once (not the column added up). */
   totals: { units: number; cards: number; given: GrainFigures };
   closing: GrainFigures;
   /** PHH cards served whose member count is unknown, so their units are missing from the Unit column. */
@@ -75,8 +76,11 @@ export function buildDailyGoshwara(
   for (const date of [...byDate.keys()].sort()) {
     const txs = byDate.get(date)!;
     let units = 0;
-    for (const tx of txs) {
-      if (tx.scheme !== "PHH") continue;
+    // One card served twice that day (e.g. grain, then sugar) is one card and its members once.
+    const cards = new Set(txs.map((tx) => tx.srcNo));
+    const phhCards = new Map<string, typeof txs[number]>();
+    for (const tx of txs) if (tx.scheme === "PHH" && !phhCards.has(tx.srcNo)) phhCards.set(tx.srcNo, tx);
+    for (const tx of phhCards.values()) {
       const members = memberCountBySrc.get(tx.srcNo) || 0;
       if (members > 0) units += members;
       else missing.add(tx.srcNo);
@@ -85,7 +89,7 @@ export function buildDailyGoshwara(
     const given = each((g) => kg(dayItems.reduce((s, q) => s + (q[g] || 0), 0)));
     const opening = balance;
     const closing = each((g) => kg(opening[g] - given[g]));
-    rows.push({ date, units, cards: txs.length, opening, given, closing });
+    rows.push({ date, units, cards: cards.size, opening, given, closing });
     balance = closing;
   }
 
@@ -95,7 +99,7 @@ export function buildDailyGoshwara(
     rows,
     totals: {
       units: rows.reduce((s, r) => s + r.units, 0),
-      cards: rows.reduce((s, r) => s + r.cards, 0),
+      cards: new Set(transactions.map((tx) => tx.srcNo)).size,
       given: each((g) => kg(rows.reduce((s, r) => s + r.given[g], 0))),
     },
     closing: balance,

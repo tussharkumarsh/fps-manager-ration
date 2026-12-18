@@ -46,6 +46,29 @@ test("month starts with opening + received and each day carries the balance forw
   assert.deepEqual(g.missingUnitCards, []);
 });
 
+test("Card Qty counts families: a card served twice a day counts once, and the total once a month", () => {
+  const members = new Map([["P1", 4], ["A1", 5], ["A2", 2]]);
+  const g = buildDailyGoshwara(
+    [
+      tx("A1", "AAY", "2025-03-05 10:00", 15, 20),
+      { srcNo: "A1", scheme: "AAY" as const, date: "2025-03-05 10:01", sugar: 1 },
+      tx("P1", "PHH", "2025-03-05 11:00", 8, 12),
+      tx("P1", "PHH", "2025-03-05 11:02", 2, 3),
+      tx("A2", "AAY", "2025-03-05 12:00", 15, 20),
+      tx("A1", "AAY", "2025-03-06 09:00", 0, 0, 5),
+    ],
+    members,
+    { ...stock, sugar: { opening: 0, received: 10 } }
+  );
+  const [d5, d6] = g.rows;
+  assert.equal(d5.cards, 3);
+  assert.equal(d5.units, 4); // P1's members once, though it came twice
+  assert.equal(d6.cards, 1);
+  assert.equal(g.totals.cards, 3); // A1, A2, P1 — A1 on both days counts once
+  assert.equal(g.totals.units, 4);
+  assert.deepEqual(d5.given, { wheat: 40, jowar: 0, rice: 55, sugar: 1 });
+});
+
 test("PHH cards without a member count are listed, not guessed", () => {
   const g = buildDailyGoshwara(
     [tx("P9", "PHH", "2025-03-05", 4, 6), tx("P9", "PHH", "2025-03-07", 4, 6), tx("A9", "AAY", "2025-03-05", 15, 20)],
