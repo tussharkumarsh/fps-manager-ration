@@ -15,7 +15,7 @@ import type { Customer, FamilyMember, Transaction } from "@/types";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useOtherShops } from "@/store/useOtherShops";
 import { homeFpsOf, shopDisplayName } from "@/lib/otherShops";
-import { allDealersCustomers, hiddenFromMaster, isOwnCard, myCustomers } from "@/lib/familySummary";
+import { customerMasterCards, hiddenFromMaster, isOwnCard } from "@/lib/familySummary";
 import { isNotInLatestFile, latestBySource } from "@/lib/fpsSummary";
 import { inVisibleSchemes, schemeOf } from "@/lib/schemes";
 import { useSchemePrefs } from "@/store/useSchemePrefs";
@@ -89,7 +89,7 @@ export default function CustomersPage() {
   // so the full master shows. The admin's all-dealers view is every
   // dealer's list put together the same way.
   const registeredCustomers = useMemo(
-    () => (showDealerColumn ? allDealersCustomers(masterCustomers, transactions) : myCustomers(masterCustomers, transactions, dealerFpsId)),
+    () => customerMasterCards(masterCustomers, transactions, showDealerColumn ? null : dealerFpsId),
     [showDealerColumn, masterCustomers, transactions, dealerFpsId]
   );
   // Only the schemes picked in Profile are listed and counted.

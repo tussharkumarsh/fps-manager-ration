@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { allDealersCustomers, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
+import { allDealersCustomers, customerMasterCards, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
 import type { Customer, Transaction } from "@/types";
 
 /** A PHH/AAY-only count, with its per-scheme split (zero schemes left out). */
@@ -246,4 +246,19 @@ test("familySummary splits by every scheme from the file, not only PHH/AAY", () 
   assert.deepEqual(s.registered, { total: 3, phh: 1, aay: 0, by: { PHH: 1, NPH: 1, "APL White": 1 } });
   assert.deepEqual(s.collected.by, { "APL White": 1 });
   assert.deepEqual(s.pendingCustomers.map((c) => [c.srcNo, c.scheme]), [["B", "NPH"], ["A", "PHH"]]);
+});
+
+test("customerMasterCards: one dealer gives his own list, null gives every dealer together", () => {
+  const AT = "2026-11-28T10:00:00.000Z";
+  const card = (fpsId: string, srcNo: string, extra: Partial<Customer> = {}) => ({ srcNo, name: srcNo, fpsId, ...extra });
+  const sold = (fpsId: string, srcNo: string) => ({ fpsId, srcNo, date: "2026-11-01 10:00", portability: "Self" }) as Transaction;
+  const cards = [
+    card("D1", "own", { sourceFpsId: "D1", portalSyncedAt: AT }),
+    card("D1", "other-shop", { sourceFpsId: "D9", portalSyncedAt: AT }),
+    card("D2", "took"),
+    card("D2", "never-took"),
+  ];
+  const txns = [sold("D2", "took")];
+  assert.deepEqual(customerMasterCards(cards, txns, "D1").map((c) => c.srcNo), ["own"]);
+  assert.deepEqual(customerMasterCards(cards, txns, null).map((c) => c.srcNo), ["own", "took"]);
 });

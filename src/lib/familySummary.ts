@@ -63,6 +63,20 @@ export function allDealersCustomers<C extends Customer & { fpsId?: string }>(cus
 }
 
 /**
+ * The cards Customer Master lists: one dealer's own list, or with no
+ * dealer (the admin's all-dealers view) every dealer's list together.
+ */
+export function customerMasterCards<C extends Customer & { fpsId?: string }>(
+  customers: C[],
+  transactions: Transaction[],
+  dealerFpsId: string | null
+): C[] {
+  return dealerFpsId === null
+    ? allDealersCustomers(customers, transactions)
+    : (myCustomers(customers, transactions, dealerFpsId) as C[]);
+}
+
+/**
  * Own master cards left out of the dealer's list: in "file" mode those not
  * in his latest own file; in "transactions" mode those with no transaction.
  */
