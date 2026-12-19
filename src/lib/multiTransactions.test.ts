@@ -41,6 +41,7 @@ test("monthlyTransactionBreakdown counts repeats within each ration month only",
   ]);
   assert.deepEqual(b, {
     transactions: 5, families: 3, singleFamilies: 1, multiFamilies: 2, multiTransactions: 4, extraTransactions: 2,
+    months: 2, distinctFamilies: 2,
   });
 });
 

@@ -63,11 +63,18 @@ export function transactionBreakdown(transactions: Transaction[]): TransactionBr
 /**
  * The breakdown with repeat visits counted within each ration month, summed
  * over the months: across several months every family naturally has one
- * transaction per month.
+ * transaction per month. So over several months `families` counts a family
+ * once per month it came (family-months); `distinctFamilies` counts it once.
  */
-export function monthlyTransactionBreakdown(transactions: Transaction[]): Omit<TransactionBreakdown, "byCount"> {
-  const sum = { transactions: 0, families: 0, singleFamilies: 0, multiFamilies: 0, multiTransactions: 0, extraTransactions: 0 };
-  for (const list of Array.from(groupBy(transactions, rationMonth).values())) {
+export function monthlyTransactionBreakdown(
+  transactions: Transaction[]
+): Omit<TransactionBreakdown, "byCount"> & { months: number; distinctFamilies: number } {
+  const byMonth = groupBy(transactions, rationMonth);
+  const sum = {
+    transactions: 0, families: 0, singleFamilies: 0, multiFamilies: 0, multiTransactions: 0, extraTransactions: 0,
+    months: byMonth.size, distinctFamilies: new Set(transactions.map((tx) => tx.srcNo)).size,
+  };
+  for (const list of Array.from(byMonth.values())) {
     const b = transactionBreakdown(list);
     sum.transactions += b.transactions;
     sum.families += b.families;

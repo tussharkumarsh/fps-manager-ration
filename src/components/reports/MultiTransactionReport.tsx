@@ -79,7 +79,7 @@ export function MultiTransactionReport({
 
   const tiles = [
     { label: t("otherShops.transactions"), value: summary.transactions, tone: "" },
-    { label: t("otherShops.families"), value: summary.families, tone: "" },
+    { label: summary.months > 1 ? t("dashboard.familyMonths") : t("otherShops.families"), value: summary.families, tone: "" },
     { label: t("reports.singleTxnFamilies"), value: summary.singleFamilies, tone: "text-emerald-700" },
     { label: t("reports.multiTxnFamilies"), value: summary.multiFamilies, tone: "text-amber-600" },
     { label: t("reports.extraTxns"), value: summary.extraTransactions, tone: "text-amber-600" },
@@ -107,6 +107,11 @@ export function MultiTransactionReport({
             multiTxns: formatNumber(summary.multiTransactions),
           })}
         </p>
+        {summary.months > 1 && (
+          <p className="mt-1 text-xs text-gray-500">
+            {t("dashboard.familyMonthsNote", { months: summary.months, families: formatNumber(summary.distinctFamilies) })}
+          </p>
+        )}
       </div>
 
       <div className="no-print flex flex-wrap items-center justify-between gap-3">

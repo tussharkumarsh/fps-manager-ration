@@ -344,7 +344,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
             { label: t("otherShops.transactions"), value: txnBreakdown.transactions, tone: "text-gray-900" },
-            { label: t("otherShops.families"), value: txnBreakdown.families, tone: "text-gray-900" },
+            { label: txnBreakdown.months > 1 ? t("dashboard.familyMonths") : t("otherShops.families"), value: txnBreakdown.families, tone: "text-gray-900" },
             { label: t("reports.singleTxnFamilies"), value: txnBreakdown.singleFamilies, tone: "text-emerald-700" },
             { label: t("reports.multiTxnFamilies"), value: txnBreakdown.multiFamilies, tone: "text-amber-600" },
             { label: t("reports.extraTxns"), value: txnBreakdown.extraTransactions, tone: "text-amber-600" },
@@ -360,6 +360,11 @@ export default function DashboardPage() {
             multiTxns: formatNumber(txnBreakdown.multiTransactions),
           })}
         </p>
+        {txnBreakdown.months > 1 && (
+          <p className="mt-1 text-xs text-gray-500">
+            {t("dashboard.familyMonthsNote", { months: txnBreakdown.months, families: formatNumber(txnBreakdown.distinctFamilies) })}
+          </p>
+        )}
       </div>
 
       {monthlyFamilies.length > 1 && (
