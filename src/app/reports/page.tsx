@@ -68,15 +68,20 @@ export default function ReportsPage() {
   );
   // Active master cards with at least one transaction (in any month): cards
   // that never took ration stay out of the pending list and every report.
-  const customers = useMemo(
+  const masterCards = useMemo(
     () =>
-      activeCustomers(
-        aggregateMode
-          ? allDealersCustomers(allCustomers, allTransactions)
-          : myCustomers(allCustomers, allTransactions, viewingDealer?.fpsId ?? settings.fpsId)
-      ).filter((c) => inVisibleSchemes(c, visibleSchemes)),
-    [aggregateMode, allCustomers, allTransactions, viewingDealer?.fpsId, settings.fpsId, visibleSchemes]
+      aggregateMode
+        ? allDealersCustomers(allCustomers, allTransactions)
+        : myCustomers(allCustomers, allTransactions, viewingDealer?.fpsId ?? settings.fpsId),
+    [aggregateMode, allCustomers, allTransactions, viewingDealer?.fpsId, settings.fpsId]
   );
+  const customers = useMemo(
+    () => activeCustomers(masterCards).filter((c) => inVisibleSchemes(c, visibleSchemes)),
+    [masterCards, visibleSchemes]
+  );
+  // No beneficiary file uploaded yet: the card-list reports say so instead of
+  // showing an empty list as if nobody were pending.
+  const noCustomerList = masterCards.length === 0;
   const scopeLabel = aggregateMode
     ? t("common.allDealersCollective")
     : `FPS ${viewingDealer?.fpsId ?? settings.fpsId}`;
@@ -501,6 +506,7 @@ export default function ReportsPage() {
           monthLabel={monthLabel}
           readOnly={readOnly}
           showDealer={aggregateMode}
+          noCustomerList={noCustomerList}
         />
       )}
 
@@ -541,7 +547,7 @@ export default function ReportsPage() {
       )}
 
       {reportType === "monthlyDates" && (
-        <MonthlyDatesTab customers={customers} transactions={transactions} monthOptions={monthOptions} showDealer={aggregateMode} />
+        <MonthlyDatesTab customers={customers} transactions={transactions} monthOptions={monthOptions} showDealer={aggregateMode} noCustomerList={noCustomerList} />
       )}
 
       {reportType === "shopActivity" && <ShopActivityTab aggregateMode={aggregateMode} readOnly={readOnly} />}

@@ -13,7 +13,7 @@ import type { Customer, Transaction } from "@/types";
  * re-enable a card from here. The admin's all-dealers view also names each card's dealer.
  */
 export function PendingListTab({
-  customers, scopedTransactions, transactions, monthLabel, readOnly, showDealer,
+  customers, scopedTransactions, transactions, monthLabel, readOnly, showDealer, noCustomerList = false,
 }: {
   /** The dealer's active customers (every dealer's, in the admin's all-dealers view). */
   customers: (Customer & { dealerName?: string; fpsId?: string })[];
@@ -25,6 +25,8 @@ export function PendingListTab({
   readOnly: boolean;
   /** The admin's all-dealers view: a Dealer column says whose card each is. */
   showDealer: boolean;
+  /** No beneficiary file uploaded yet, so there is no list to check against. */
+  noCustomerList?: boolean;
 }) {
   const { t } = useTranslation();
   const patchCustomer = usePatchCustomer();
@@ -42,12 +44,18 @@ export function PendingListTab({
     <div className="card p-5 print:p-0">
       <div className="no-print flex items-center justify-between gap-3 mb-4 flex-wrap">
         <div className="flex items-center gap-3">
-          <span className={`rounded-full px-3 py-1 font-mono text-sm font-semibold ${pendingCustomers.length > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
-            {pendingCustomers.length}
-          </span>
-          <p className="text-sm text-gray-700">
-            {t("reports.pendingCount", { count: pendingCustomers.length, month: monthLabel })}
-          </p>
+          {noCustomerList ? (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("dashboard.coverageNoList")}</p>
+          ) : (
+            <>
+              <span className={`rounded-full px-3 py-1 font-mono text-sm font-semibold ${pendingCustomers.length > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+                {pendingCustomers.length}
+              </span>
+              <p className="text-sm text-gray-700">
+                {t("reports.pendingCount", { count: pendingCustomers.length, month: monthLabel })}
+              </p>
+            </>
+          )}
         </div>
         <button onClick={() => window.print()} className="btn-secondary">
           {t("reports.printReport")}

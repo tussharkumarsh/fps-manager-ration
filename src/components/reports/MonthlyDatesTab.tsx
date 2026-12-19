@@ -12,7 +12,7 @@ import { orderedSchemes, schemeCounts, schemeOf } from "@/lib/schemes";
  * admin's all-dealers view also names each card's dealer.
  */
 export function MonthlyDatesTab({
-  customers, transactions, monthOptions, showDealer,
+  customers, transactions, monthOptions, showDealer, noCustomerList = false,
 }: {
   /** The dealer's active customers (every dealer's, in the admin's all-dealers view). */
   customers: (Customer & { dealerName?: string; fpsId?: string })[];
@@ -20,6 +20,8 @@ export function MonthlyDatesTab({
   monthOptions: { value: string; label: string }[];
   /** The admin's all-dealers view: a Dealer column says whose card each is. */
   showDealer: boolean;
+  /** No beneficiary file uploaded yet, so there are no cards to list. */
+  noCustomerList?: boolean;
 }) {
   const { t } = useTranslation();
   // "ALL" or one scheme from the cards (PHH, AAY, NPH, …).
@@ -110,6 +112,10 @@ export function MonthlyDatesTab({
         {t("reports.monthlyDates")} — {pivotScheme === "ALL" ? t("reports.schemeAll") : pivotScheme}
       </h3>
 
+      {noCustomerList && (
+        <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("dashboard.coverageNoList")}</p>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm monthly-dates-table">
           <thead>
@@ -153,6 +159,13 @@ export function MonthlyDatesTab({
                 ))}
               </tr>
             ))}
+            {pivotRows.length === 0 && (
+              <tr>
+                <td colSpan={5 + (showDealer ? 1 : 0) + effectivePivotMonths.length} className="px-2 py-6 text-center text-gray-400">
+                  {t("customers.noRecordsFound")}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -144,7 +144,7 @@ export default function OtherShopsPage() {
   const savedCount = otherCards.filter((c) => c.saved).length;
   const unsaved = otherCards.length - savedCount;
   const notInPortal = otherCards.filter((c) => !c.portal).length;
-  const withReport = cards.filter((c) => c.report).length;
+  const withReport = otherCards.filter((c) => c.report).length;
   const shownOthers = filtered.filter((c) => !c.own && (
     filter === "missing" ? !c.saved : filter === "noPortal" ? !c.portal : true
   ));
@@ -273,7 +273,7 @@ export default function OtherShopsPage() {
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("otherShops.withReport")}</div>
           <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
-            {withReport}<span className="text-sm font-normal text-gray-400"> / {cards.length}</span>
+            {withReport}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
           </div>
         </div>
       </div>
