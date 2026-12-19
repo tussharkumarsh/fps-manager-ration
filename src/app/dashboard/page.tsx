@@ -8,6 +8,7 @@ import {
 } from "recharts";
 import { useStore } from "@/store/useStore";
 import { EmptyState, MiniStat, MonthFilter, StockCard } from "@/components/ui";
+import { NegativeStockNote } from "@/components/inventory/NegativeStockNote";
 import { cn, calculateMonthlyStats, calculateChartData, periodLabel, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
 import { monthlyTransactionBreakdown } from "@/lib/multiTransactions";
@@ -206,6 +207,13 @@ export default function DashboardPage() {
             );
           })}
         </div>
+      )}
+      {stock && (
+        <NegativeStockNote
+          items={stock
+            .filter((f) => f.allotted || f.received || f.distributed)
+            .map((f) => ({ label: itemLabel(f.name ? itemKey(f.name, f.unit) || f.key : f.key, t), closing: f.closing, source: f.source }))}
+        />
       )}
     </div>
   );

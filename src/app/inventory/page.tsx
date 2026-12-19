@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { EmptyState } from "@/components/ui";
 import { ScmPortalCheck, type DealerScmStatus } from "@/components/inventory/ScmPortalCheck";
+import { NegativeStockNote } from "@/components/inventory/NegativeStockNote";
 import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { cn, formatNumber, getMonthName } from "@/lib/utils";
@@ -410,6 +411,9 @@ export default function InventoryPage() {
       {itemSummaries.map((s) => (
         <StockTile key={s.name} {...s} />
       ))}
+      <div className="col-span-full -mt-3">
+        <NegativeStockNote items={itemSummaries.map((s) => ({ label: s.name, closing: s.closing, source: s.source }))} />
+      </div>
     </div>
   );
 
