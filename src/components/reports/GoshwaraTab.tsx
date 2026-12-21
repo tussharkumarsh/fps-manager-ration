@@ -5,8 +5,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { withView } from "@/lib/viewParam";
 import { countFamilies, dateOnly, formatDate, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import type { Customer, ManualGoshwara, Transaction } from "@/types";
-import { DailyGoshwara } from "./DailyGoshwara";
+import type { ManualGoshwara, Transaction } from "@/types";
 import { itemLabelWithUnit, itemsIn, sortItemKeys, txQty } from "@/lib/commodities";
 
 /** Goshwara rows that aren't items. */
@@ -18,13 +17,9 @@ const COUNT_ROWS = ["families", "portability", "activeDays"];
  * can be printed.
  */
 export function GoshwaraTab({
-  scopedTransactions, monthStockTransactions, customers, monthFilter, monthLabel, scopeLabel, readOnly, aggregateMode, viewFpsId,
+  scopedTransactions, monthFilter, monthLabel, scopeLabel, readOnly, aggregateMode, viewFpsId,
 }: {
   scopedTransactions: Transaction[];
-  /** The whole month's transactions, every scheme, for the daily stock register. */
-  monthStockTransactions: Transaction[];
-  /** Cards whose member counts give the daily goshwara its PHH units. */
-  customers: Customer[];
   /** "YYYY-MM" or "ALL". */
   monthFilter: string;
   monthLabel: string;
@@ -41,7 +36,7 @@ export function GoshwaraTab({
   const [manualValues, setManualValues] = useState<Record<string, { phh: string; aay: string }>>({});
   const [manualUpdatedAt, setManualUpdatedAt] = useState("");
   const [manualStatus, setManualStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [goshwaraPrint, setGoshwaraPrint] = useState<"both" | "system" | "manual" | "daily">("both");
+  const [goshwaraPrint, setGoshwaraPrint] = useState<"both" | "system" | "manual">("both");
   const [savedManual, setSavedManual] = useState<ManualGoshwara | null>(null);
   // A month with saved figures opens read-only (like the computed card); the
   // inputs only show for a month with nothing saved yet, or after Edit.
@@ -131,7 +126,7 @@ export function GoshwaraTab({
     }
   };
 
-  const printGoshwara = (target: "both" | "system" | "manual" | "daily") => {
+  const printGoshwara = (target: "both" | "system" | "manual") => {
     setGoshwaraPrint(target);
     // Let React apply the print-visibility classes before the dialog opens.
     setTimeout(() => window.print(), 0);
@@ -150,7 +145,7 @@ export function GoshwaraTab({
 
   return (
     <>
-    {(goshwaraPrint === "both" || goshwaraPrint === "daily") && <style>{"@media print { @page { size: landscape; } }"}</style>}
+    {goshwaraPrint === "both" && <style>{"@media print { @page { size: landscape; } }"}</style>}
     {manualEnabled && (
       <div className="no-print flex justify-end">
         <button onClick={() => printGoshwara("both")} className="btn-secondary">
@@ -158,7 +153,7 @@ export function GoshwaraTab({
         </button>
       </div>
     )}
-    <div className={`grid gap-6 xl:grid-cols-2 items-start ${goshwaraPrint === "both" ? "print:grid-cols-2" : goshwaraPrint === "daily" ? "print:hidden" : "print:block"}`}>
+    <div className={`grid gap-6 xl:grid-cols-2 items-start ${goshwaraPrint === "both" ? "print:grid-cols-2" : "print:block"}`}>
     <div className={`card p-6 ${goshwaraPrint === "manual" ? "print:hidden" : ""}`}>
       <h3 className="text-base font-bold text-center text-brand-700 mb-1">
         गोषवारा — {t("reports.monthlySummary")} ({monthLabel})
@@ -262,22 +257,6 @@ export function GoshwaraTab({
         </>
       )}
     </div>
-    </div>
-
-    {/* Day-wise stock register, printed on its own */}
-    <div className="mt-6">
-      <DailyGoshwara
-        transactions={monthStockTransactions}
-        customers={customers}
-        monthFilter={monthFilter}
-        monthLabel={monthLabel}
-        scopeLabel={scopeLabel}
-        aggregateMode={aggregateMode}
-        readOnly={readOnly}
-        viewFpsId={viewFpsId}
-        printHidden={goshwaraPrint !== "daily"}
-        onPrint={() => printGoshwara("daily")}
-      />
     </div>
     </>
   );

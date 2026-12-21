@@ -12,6 +12,7 @@ import { allDealersCustomers, myCustomers } from "@/lib/familySummary";
 import { MultiTransactionReport } from "@/components/reports/MultiTransactionReport";
 import { PendingListTab } from "@/components/reports/PendingListTab";
 import { GoshwaraTab } from "@/components/reports/GoshwaraTab";
+import { DailyGoshwara } from "@/components/reports/DailyGoshwara";
 import { MachineDistributionTab } from "@/components/reports/MachineDistributionTab";
 import { MonthlyDatesTab } from "@/components/reports/MonthlyDatesTab";
 import { ShopActivityTab } from "@/components/reports/ShopActivityTab";
@@ -255,6 +256,7 @@ export default function ReportsPage() {
     { id: "scheme", label: t("reports.schemeWise"), desc: t("reports.descScheme") },
     { id: "pending", label: t("reports.pendingList"), desc: t("reports.descPending") },
     { id: "goshwara", label: t("reports.goshwara"), desc: t("reports.descGoshwara") },
+    { id: "dailyGoshwara", label: t("reports.dailyGoshwaraTab"), desc: t("reports.descDailyGoshwara") },
     { id: "machine", label: t("reports.machineDistribution"), desc: t("reports.descMachine") },
     { id: "monthlyDates", label: t("reports.monthlyDates"), desc: t("reports.descMonthlyDates") },
     { id: "multiTxn", label: t("reports.multiTxn"), desc: t("reports.descMultiTxn") },
@@ -299,10 +301,13 @@ export default function ReportsPage() {
               <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.month")}</div>
               <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
             </div>
-            <div>
-              <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.dateRange")}</div>
-              <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
-            </div>
+            {/* The stock register always runs over the whole month. */}
+            {reportType !== "dailyGoshwara" && (
+              <div>
+                <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.dateRange")}</div>
+                <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
+              </div>
+            )}
             {hasActiveFilter && (
               <button
                 onClick={() => { setMonthFilter("ALL"); setFromDate(""); setToDate(""); }}
@@ -513,8 +518,6 @@ export default function ReportsPage() {
       {reportType === "goshwara" && (
         <GoshwaraTab
           scopedTransactions={scopedTransactions}
-          monthStockTransactions={monthStockTransactions}
-          customers={allCustomers}
           monthFilter={monthFilter}
           monthLabel={monthLabel}
           scopeLabel={scopeLabel}
@@ -522,6 +525,25 @@ export default function ReportsPage() {
           aggregateMode={aggregateMode}
           viewFpsId={viewingDealer?.fpsId}
         />
+      )}
+
+      {/* Day-wise stock register: a whole month, every scheme. */}
+      {reportType === "dailyGoshwara" && (
+        <>
+          <style>{"@media print { @page { size: landscape; } }"}</style>
+          <DailyGoshwara
+            transactions={monthStockTransactions}
+            customers={allCustomers}
+            monthFilter={monthFilter}
+            monthLabel={monthLabel}
+            scopeLabel={scopeLabel}
+            aggregateMode={aggregateMode}
+            readOnly={readOnly}
+            viewFpsId={viewingDealer?.fpsId}
+            printHidden={false}
+            onPrint={() => window.print()}
+          />
+        </>
       )}
 
       {reportType === "machine" && (
