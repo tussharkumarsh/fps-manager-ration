@@ -4,7 +4,8 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Customer, Transaction, FPSSettings, SyncLog, ScmSyncLog, InventoryItem, InventoryLedgerEntry } from "@/types";
 import { deduplicateTransactions, generateId, isValidReceiptNo } from "@/lib/utils";
-import { PERSIST_VERSION, migratePersisted, persistedSlice } from "@/lib/persistedState";
+import { PERSIST_VERSION, migratePersisted, monthKey, persistedSlice, rollSettingsMonth } from "@/lib/persistedState";
+import { currentIstYearMonth } from "@/lib/backfill";
 
 interface AppState {
   // Settings
@@ -91,13 +92,19 @@ export const useStore = create<AppState>()(
         // fixed dealer, so no account ever starts on another one's FPS.
         distCode: "",
         fpsId: "",
-        month: String(new Date().getMonth() + 1),
-        year: String(new Date().getFullYear()),
+        ...rollSettingsMonth({ month: "", year: "" }, currentIstYearMonth()),
         fpsName: "FPS Smart Management",
       },
       updateSettings: (newSettings) =>
         set((state) => ({
-          settings: { ...state.settings, ...newSettings },
+          settings: {
+            ...state.settings,
+            ...newSettings,
+            // Choosing a month marks it as chosen now, so it stays until the calendar month changes.
+            ...(newSettings.month !== undefined || newSettings.year !== undefined
+              ? { chosenIn: monthKey(currentIstYearMonth()) }
+              : {}),
+          },
         })),
 
       // Customers
@@ -226,6 +233,15 @@ export const useStore = create<AppState>()(
       version: PERSIST_VERSION,
       migrate: (persisted, version) => migratePersisted(persisted, version) as AppState,
       partialize: (state) => persistedSlice(state),
+      // A saved month from an earlier calendar month moves to the current one.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<AppState>;
+        return {
+          ...current,
+          ...saved,
+          settings: rollSettingsMonth({ ...current.settings, ...saved.settings }, currentIstYearMonth()),
+        };
+      },
     }
   )
 );

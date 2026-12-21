@@ -154,6 +154,8 @@ export interface FPSSettings {
   month: string;
   year: string;
   fpsName?: string;
+  /** The calendar month (IST, "2026-12") in which month/year were chosen; see rollSettingsMonth. */
+  chosenIn?: string;
 }
 
 export interface SyncLog {
