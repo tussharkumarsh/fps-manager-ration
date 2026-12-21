@@ -368,7 +368,8 @@ export default function InventoryPage() {
   // stock of their own.
   const { schemes: visibleSchemes } = useSchemePrefs();
   const stockSchemes = useMemo(() => {
-    const found = new Set<string>(scmSummary.map((r) => r.scheme));
+    // Scheme "" holds a register opening that could not be split by scheme; it is no scheme of its own.
+    const found = new Set<string>(scmSummary.map((r) => r.scheme).filter(Boolean));
     for (const e of govEntries) for (const s of Object.keys(e.allotedByScheme ?? {})) found.add(s);
     if (found.size === 0) ["PHH", "AAY"].forEach((s) => found.add(s));
     return orderedSchemes(Object.fromEntries(Array.from(found, (s) => [s, 1])));
