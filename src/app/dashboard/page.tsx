@@ -8,6 +8,7 @@ import {
 } from "recharts";
 import { useStore } from "@/store/useStore";
 import { EmptyState, MiniStat, MonthFilter, StockCard } from "@/components/ui";
+import { Segmented, WhenSeen } from "@/components/ui/motion";
 import { NegativeStockNote } from "@/components/inventory/NegativeStockNote";
 import { cn, calculateMonthlyStats, calculateChartData, periodLabel, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
@@ -27,7 +28,7 @@ import { itemKey, itemLabel, itemsIn, itemUnit, normalizeUnit } from "@/lib/comm
 /** Bar colours for the daily item chart, by position (any number of items). */
 const ITEM_COLORS = Array.from({ length: 10 }, (_, i) => `var(--chart-${i + 1})`);
 
-const TIP_STYLE = { fontSize: 13, borderRadius: 2, border: "1px solid oklch(var(--ink))", background: "oklch(var(--sheet))" };
+const TIP_STYLE = { fontSize: 13, borderRadius: 14, border: "none", boxShadow: "var(--shadow-lift)", background: "oklch(var(--sheet))" };
 
 /** Saved stock figures for a ration month ("YYYY-MM") or "ALL"; null while loading or when they can't be read. */
 function useStock(monthFilter: string, viewingFpsId: string | undefined, ready: boolean) {
@@ -64,15 +65,17 @@ function SplitPie({ data, colors }: { data: { name: string; value: number }[]; c
     return total > 0 ? Math.round((value / total) * 100) : 0;
   };
   return (
+    <WhenSeen height={280}>
     <ResponsiveContainer width="100%" height={280}>
       <PieChart>
-        <Pie data={data} cx="50%" cy="50%" innerRadius="42%" outerRadius="70%" dataKey="value">
+        <Pie data={data} cx="50%" cy="50%" innerRadius="50%" outerRadius="72%" paddingAngle={2} cornerRadius={6} stroke="none" dataKey="value">
           {data.map((d, i) => (<Cell key={d.name} fill={colors[i]} />))}
         </Pie>
         <Tooltip contentStyle={TIP_STYLE} />
         <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(name) => `${name} ${share(String(name))}%`} />
       </PieChart>
     </ResponsiveContainer>
+    </WhenSeen>
   );
 }
 
@@ -196,7 +199,7 @@ export default function DashboardPage() {
         <Link href="/inventory" className="text-xs font-medium text-blue-600 hover:underline">{t("dashboard.openInventory")}</Link>
       </div>
       {stock && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-6 gap-y-8">
+        <div className="stagger grid grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))] gap-4">
           {/* Only commodities allotted, received or distributed in the period; one merely holding old stock (opening/closing only) isn't shown. */}
           {stock.filter((f) => f.allotted || f.received || f.distributed).map((f) => {
             const key = f.name ? itemKey(f.name, f.unit) || f.key : f.key;
@@ -285,18 +288,10 @@ export default function DashboardPage() {
             <h3 className="section-title">
               {chartView === "items" ? t("dashboard.dailyDistribution") : t("dashboard.dailyTransactionsByScheme")}
             </h3>
-            <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
-              {(["items", "txns"] as const).map((v) => (
-                <button key={v} onClick={() => setChartView(v)}
-                  className={cn(
-                    "px-3 py-1 rounded-md text-xs font-medium transition-colors",
-                    chartView === v ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
-                  )}>
-                  {v === "items" ? t("transactions.items") : t("transactions.title")}
-                </button>
-              ))}
-            </div>
+            <Segmented value={chartView} onChange={setChartView}
+              options={[{ value: "items", label: t("transactions.items") }, { value: "txns", label: t("transactions.title") }]} />
           </div>
+          <WhenSeen height={280}>
           <ResponsiveContainer width="100%" height={280}>
             {chartView === "items" ? (
               <BarChart data={chartData}>
@@ -307,7 +302,7 @@ export default function DashboardPage() {
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
                 {chartItems.map((key, i) => (
                   <Bar key={key} dataKey={(d: { items: Record<string, number> }) => d.items[key] ?? 0}
-                    fill={ITEM_COLORS[i % ITEM_COLORS.length]} name={itemLabel(key, t)} radius={0} />
+                    fill={ITEM_COLORS[i % ITEM_COLORS.length]} name={itemLabel(key, t)} radius={[5, 5, 0, 0]} />
                 ))}
               </BarChart>
             ) : (
@@ -318,14 +313,15 @@ export default function DashboardPage() {
                 <Tooltip {...tip} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
                 {showLine("PHH", "phh") && (
-                  <Line type="monotone" dataKey="phh" stroke="var(--chart-1)" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="phh" stroke="var(--chart-1)" strokeWidth={3} name="PHH" dot={{ r: 3 }} />
                 )}
                 {showLine("AAY", "aay") && (
-                  <Line type="monotone" dataKey="aay" stroke="var(--chart-2)" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="aay" stroke="var(--chart-2)" strokeWidth={3} name="AAY" dot={{ r: 3 }} />
                 )}
               </LineChart>
             )}
           </ResponsiveContainer>
+          </WhenSeen>
         </div>
 
           <div className="card p-5">
@@ -349,7 +345,7 @@ export default function DashboardPage() {
             </Link>
           )}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-5">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
             { label: t("otherShops.transactions"), value: txnBreakdown.transactions, tone: "text-gray-900" },
             { label: txnBreakdown.months > 1 ? t("dashboard.familyMonths") : t("otherShops.families"), value: txnBreakdown.families, tone: "text-gray-900" },

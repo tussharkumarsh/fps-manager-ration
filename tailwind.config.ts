@@ -12,8 +12,7 @@ const accent = {
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
-    // Square corners everywhere; `full` too, so bars and keys match the ruled sheets.
-    borderRadius: { none: "0", sm: "1px", DEFAULT: "2px", md: "2px", lg: "2px", xl: "2px", "2xl": "2px", full: "2px", round: "9999px" },
+    borderRadius: { none: "0", sm: "6px", DEFAULT: "8px", md: "9px", lg: "11px", xl: "14px", "2xl": "20px", "3xl": "28px", full: "9999px" },
     extend: {
       colors: {
         white: c("sheet"),
@@ -22,7 +21,7 @@ const config: Config = {
           50: c("well"), 100: c("rule"), 200: c("rule-2"), 300: c("rule-3"), 400: c("muted"),
           500: c("muted-2"), 600: c("ink-4"), 700: c("ink-3"), 800: c("ink-2"), 900: c("ink"),
         },
-        // `blue` and `brand` are the app's accent, whatever its hue.
+        // `blue` and `brand` are the app's accent.
         blue: accent,
         brand: { 50: accent[50], 100: accent[100], 500: accent[500], 600: accent[600], 700: c("ink"), 800: c("ink"), 900: c("ink") },
         apple: {
@@ -34,15 +33,16 @@ const config: Config = {
         emerald: { 600: "oklch(47% 0.110 160 / <alpha-value>)", 700: "oklch(41% 0.095 160 / <alpha-value>)" },
         amber: { 600: "oklch(51% 0.120 62 / <alpha-value>)", 700: "oklch(44% 0.105 60 / <alpha-value>)" },
       },
-      fontFamily: { sans: "var(--font-sans)", mono: "var(--font-mono)" },
+      fontFamily: { sans: "var(--font-sans)", mono: "var(--font-sans)" /* figures: the same face with even digits, see .font-mono */ },
       fontSize: {
         xs: ["0.8125rem", "1.2rem"],
         sm: ["0.9063rem", "1.35rem"],
       },
       boxShadow: {
-        sm: "0 0 0 1px oklch(var(--rule-2))",
-        apple: "none",
-        "apple-lg": "0 16px 48px -12px oklch(var(--ink) / 0.35)",
+        sm: "0 1px 2px oklch(var(--ink) / 0.06), 0 0 0 1px oklch(var(--ink) / 0.05)",
+        pill: "0 1px 3px oklch(var(--ink) / 0.14)",
+        apple: "var(--shadow-card)",
+        "apple-lg": "var(--shadow-float)",
       },
     },
   },

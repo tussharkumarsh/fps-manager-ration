@@ -43,7 +43,7 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
 
 function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="min-w-0 border-t border-gray-200 pt-2">
+    <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-2">
       <div className="text-xs text-gray-500 truncate">{label}</div>
       <div className="font-mono text-base font-semibold text-gray-900 truncate">{value}</div>
       {sub && <div className="text-xs text-gray-400 truncate">{sub}</div>}
@@ -98,13 +98,13 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
   const hasInfo = Boolean(report?.licenseNo || report?.shopType || report?.shopNo || saved?.address || saved?.notes || saved?.altMobile);
 
   return (
-    <div className={cn("card p-4 flex flex-col", d.own && "ring-2 ring-blue-200")}>
+    <div className={cn("card lift p-5 flex flex-col", d.own && "ring-2 ring-blue-200")}>
       {/* Header */}
       <div className="flex items-start gap-3">
         <div className={cn(
           "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-lg",
-          d.own ? "bg-blue-100" : "bg-gray-100"
-        )}><NavIcon name="otherShops" className="h-5 w-5 text-gray-700" /></div>
+          d.own ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-600"
+        )}><NavIcon name="otherShops" className="h-5 w-5 " /></div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-base font-semibold text-gray-900 break-words">
@@ -127,7 +127,7 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
           <button onClick={onEdit}
             className={cn(
               "flex-shrink-0 rounded-full px-3 py-1 text-xs font-medium transition",
-              !saved && !readOnly ? "border border-gray-900 text-gray-900 hover:bg-gray-900 hover:text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              !saved && !readOnly ? "bg-blue-50 text-blue-700 hover:bg-blue-100" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
             )}>
             {readOnly ? t("otherShops.view") : saved ? t("otherShops.edit") : t("otherShops.addDetails")}
           </button>

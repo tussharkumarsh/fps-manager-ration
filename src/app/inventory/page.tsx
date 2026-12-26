@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { EmptyState } from "@/components/ui";
+import { CountUp } from "@/components/ui/motion";
 import { ScmPortalCheck, type DealerScmStatus } from "@/components/inventory/ScmPortalCheck";
 import { NegativeStockNote } from "@/components/inventory/NegativeStockNote";
 import { apiFetch } from "@/lib/apiFetch";
@@ -787,17 +788,17 @@ function StockTile({ name, unit, source, opening, received, distributed, closing
   const pct = available > 0 ? Math.min(100, Math.round((distributed / available) * 100)) : 0;
   const inLabel = source === "allotment" ? "inventory.allotted" : source === "mixed" ? "inventory.receivedOrAllotted" : "inventory.received";
   return (
-    <div className="card p-4">
+    <div className="card lift p-5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-base font-semibold text-gray-900 truncate">{name}</span>
         <span className="text-xs text-gray-400">{unit}</span>
       </div>
       <div className="mt-2 text-xs text-gray-500">{t("inventory.inStock")}</div>
       <div className={cn("text-3xl font-semibold font-mono", closing < 0 ? "text-red-600" : "text-gray-900")}>
-        <span key={closing} className="fig-in">{formatNumber(closing)}</span>
+        <CountUp text={formatNumber(closing)} />
       </div>
       <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-        <div key={pct} className="bar-grow h-full bg-gray-800" style={{ width: `${pct}%` }} />
+        <div key={pct} className={cn("bar-grow h-full rounded-full bg-gradient-to-r", closing < 0 ? "from-red-400 to-red-500" : "from-blue-400 to-blue-600")} style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-1 text-xs text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
       <div className="mt-3 text-xs">

@@ -1,6 +1,6 @@
 "use client";
 
-import { getMonthName, groupBy } from "@/lib/utils";
+import { cn, getMonthName, groupBy } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { SyncRun } from "@/types";
 
@@ -37,9 +37,16 @@ export function NightlySyncCard({ runs }: { runs: SyncRun[] | null }) {
       <span className={r.ok === true ? "text-emerald-600" : r.ok === false ? "text-red-600" : "text-gray-400"}>{r.ok === true ? "✓" : r.ok === false ? "✕" : "…"}</span>
       <span className="font-medium text-gray-800">{label} · {getMonthName(Number(r.month))} {r.year}</span>
       <span className="text-gray-400">{when(r.startedAt)}</span>
-      <span className={r.ok === false ? "text-red-600" : "text-gray-600"}>
-        {r.ok === null ? t("sync.nightlyUnfinished") : r.detail}
-      </span>
+      {(r.detail?.length ?? 0) > 120 && r.ok !== null ? (
+        // A long list of failures: its first line, the rest on a tap.
+        <details className="group w-full min-w-0">
+          <summary className={cn("cursor-pointer truncate group-open:whitespace-normal", r.ok ? "text-gray-600" : "text-red-600")}>{r.detail}</summary>
+        </details>
+      ) : (
+        <span className={r.ok === false ? "text-red-600" : "text-gray-600"}>
+          {r.ok === null ? t("sync.nightlyUnfinished") : r.detail}
+        </span>
+      )}
     </li>
   );
 

@@ -16,7 +16,7 @@ export default function GlobalLoader() {
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 flex items-center justify-center bg-apple-bg/70 transition-opacity duration-150",
+        "fixed inset-0 z-50 flex items-center justify-center bg-apple-bg/60 backdrop-blur-[2px] transition-opacity duration-150",
         isLoading ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
       )}
       role="status"
@@ -24,10 +24,10 @@ export default function GlobalLoader() {
       aria-label={isLoading ? "Loading" : undefined}
     >
       {isLoading && (
-        <div className="menu-in w-56 bg-white px-5 pb-5 pt-4 shadow-apple-lg">
+        <div className="menu-in w-56 rounded-2xl bg-white px-5 pb-5 pt-4 shadow-apple-lg">
           <span className="text-sm font-medium text-gray-900">Loading…</span>
-          <div className="mt-3 h-[3px] overflow-hidden bg-gray-100">
-            <div className="loader-sweep h-full w-2/5 bg-blue-600" />
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-100">
+            <div className="loader-sweep h-full w-2/5 rounded-full bg-blue-600" />
           </div>
         </div>
       )}

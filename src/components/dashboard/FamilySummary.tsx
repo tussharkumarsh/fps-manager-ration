@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui";
+import { CountUp, Ring, Segmented } from "@/components/ui/motion";
 import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useStore } from "@/store/useStore";
 import { cn, formatMonth, formatNumber } from "@/lib/utils";
@@ -45,7 +46,7 @@ function SchemeRows({ count, of }: { count: SchemeCount; of?: SchemeCount }) {
             </div>
             {of && (
               <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                <div className={cn("bar-grow h-full", schemeColor(scheme).bar)} style={{ width: `${pct(n, whole)}%` }} />
+                <div className={cn("bar-grow h-full rounded-full", schemeColor(scheme).bar)} style={{ width: `${pct(n, whole)}%` }} />
               </div>
             )}
           </div>
@@ -95,7 +96,7 @@ function FamilyEquations({ s, fileMode }: { s: FamilySummary; fileMode: boolean 
 /**
  * Ration coverage: families that took ration here (own customers + disabled
  * cards still served + other-shop + own cards not in the latest file / master)
- * as a share of every registered family, shown large with the parts that make it up.
+ * as a share of every registered family, drawn as a ring with the parts that make it up.
  */
 function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; fileMode: boolean; dealersWithoutList: string[] }) {
   const { t } = useTranslation();
@@ -103,45 +104,38 @@ function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; f
   const took = s.collected.total + s.disabledServed.total + s.otherShop.total + s.unlisted.total;
   const value = registered > 0 ? (took / registered) * 100 : 0;
   const parts = [
-    { label: t("dashboard.eqMyCustomers"), count: s.collected.total, bar: "bg-emerald-400" },
+    { label: t("dashboard.eqMyCustomers"), count: s.collected.total, bar: "bg-blue-500", ring: "stroke-blue-500" },
     // Shown only when some disabled card took ration, as in the sum below.
     ...(s.disabledServed.total > 0
-      ? [{ label: t("dashboard.eqDisabled"), count: s.disabledServed.total, bar: "bg-amber-400" }]
+      ? [{ label: t("dashboard.eqDisabled"), count: s.disabledServed.total, bar: "bg-amber-400", ring: "stroke-amber-400" }]
       : []),
-    { label: t("dashboard.eqOtherShop"), count: s.otherShop.total, bar: "bg-cyan-400" },
-    { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, bar: "bg-indigo-400" },
+    { label: t("dashboard.eqOtherShop"), count: s.otherShop.total, bar: "bg-cyan-400", ring: "stroke-cyan-400" },
+    { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, bar: "bg-indigo-400", ring: "stroke-indigo-400" },
   ];
   return (
-    <div className="mb-6 bg-gray-900 p-6 text-white sm:p-8">
-      <div className="flex flex-wrap items-end gap-x-12 gap-y-6">
-        <div>
-          <div className="text-sm font-medium text-gray-200">{t("dashboard.coverage")}</div>
-          <div className="mt-2 text-6xl font-medium leading-none font-mono"><span key={value} className="fig-in">{registered > 0 ? `${value.toFixed(2)}%` : "—"}</span></div>
-          <div className="mt-3 text-sm text-gray-300">
-            {registered > 0
-              ? t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })
-              : t("dashboard.coverageNoList")}
-          </div>
-          {dealersWithoutList.length > 0 && (
-            <div className="mt-1 text-xs text-amber-200">
-              {t("dashboard.coverageExcludes", { dealers: dealersWithoutList.join(", ") })}
-            </div>
-          )}
+    <div className="glow mb-5 flex flex-wrap items-center gap-x-10 gap-y-6 rounded-2xl p-6 sm:p-8">
+      <Ring parts={parts.map((p) => ({ key: p.label, share: registered > 0 ? p.count / registered : 0, className: p.ring }))}>
+        <span className="text-3xl font-bold tracking-tight font-mono text-gray-900"><CountUp text={registered > 0 ? `${value.toFixed(2)}%` : "—"} /></span>
+      </Ring>
+      <div className="min-w-[240px] flex-1">
+        <div className="text-2xl font-semibold tracking-tight text-gray-900">{t("dashboard.coverage")}</div>
+        <div className="mt-1 text-sm text-gray-600">
+          {registered > 0
+            ? t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })
+            : t("dashboard.coverageNoList")}
         </div>
-        <div className="flex-1 min-w-[240px]">
-          <div className="bar-grow flex h-4 bg-gray-700 overflow-hidden">
-            {parts.map((p) => (
-              <div key={p.label} className={p.bar} style={{ width: `${registered > 0 ? Math.min(100, (p.count / registered) * 100) : 0}%` }} />
-            ))}
+        {dealersWithoutList.length > 0 && (
+          <div className="mt-1 text-xs text-amber-700">
+            {t("dashboard.coverageExcludes", { dealers: dealersWithoutList.join(", ") })}
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
-            {parts.map((p) => (
-              <span key={p.label} className="inline-flex items-center gap-2 text-gray-200">
-                <span className={cn("h-2.5 w-2.5", p.bar)} />
-                {p.label} <b className="font-mono text-white">{formatNumber(p.count)}</b>
-              </span>
-            ))}
-          </div>
+        )}
+        <div className="stagger mt-5 flex flex-wrap gap-2 text-sm">
+          {parts.map((p) => (
+            <span key={p.label} className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3.5 py-1.5 text-gray-600 shadow-sm">
+              <span className={cn("h-2.5 w-2.5 rounded-full", p.bar)} />
+              {p.label} <b className="font-mono text-gray-900">{formatNumber(p.count)}</b>
+            </span>
+          ))}
         </div>
       </div>
     </div>
@@ -244,7 +238,7 @@ export function FamilySummarySection({
         <CoverageCard s={coverage} fileMode={fileMode} dealersWithoutList={dealersWithoutList} />
 
         {/* The three figures a dealer looks at first */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="stagger grid grid-cols-1 md:grid-cols-3 gap-4">
           <FigureBox label={t("dashboard.registeredFamilies")} value={allRegistered(s).total}
             sub={t("dashboard.activeAndDisabled", {
               active: formatNumber(s.registered.total), disabled: formatNumber(s.disabledRegistered.total),
@@ -303,25 +297,16 @@ export function FamilySummarySection({
             {tabs.map((tb) => (
               <button key={tb.key} onClick={() => { setTab(tb.key); setExpanded(false); }}
                 className={cn(
-                  "rounded px-3 py-1.5 text-xs font-medium transition-colors",
-                  tab === tb.key ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  "rounded-full px-3.5 py-2 text-xs font-medium transition-colors",
+                  tab === tb.key ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 )}>
                 {tb.label}
-                <span className={cn("ml-1.5 font-mono", tab === tb.key ? "text-gray-300" : tb.tone)}>{formatNumber(tb.count)}</span>
+                <span className={cn("ml-1.5 font-mono", tab === tb.key ? "text-white/80" : tb.tone)}>{formatNumber(tb.count)}</span>
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-0.5 p-0.5 rounded-lg bg-apple-fill">
-            {["ALL", ...listSchemes].map((f) => (
-              <button key={f} onClick={() => { setSchemeFilter(f); setExpanded(false); }}
-                className={cn(
-                  "px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors",
-                  pickedScheme === f ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
-                )}>
-                {f === "ALL" ? t("dashboard.all") : f}
-              </button>
-            ))}
-          </div>
+          <Segmented value={pickedScheme} onChange={(f) => { setSchemeFilter(f); setExpanded(false); }}
+            options={["ALL", ...listSchemes].map((f) => ({ value: f, label: f === "ALL" ? t("dashboard.all") : f }))} />
         </div>
 
         {/* Other-shop families: which shops they belong to */}
@@ -342,9 +327,9 @@ export function FamilySummarySection({
         {rows.length === 0 ? (
           <div className="text-center text-xs text-gray-400 py-6">{t("dashboard.noneHere")}</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
             {visible.map((r) => (
-              <div key={r.key} className="border-t border-gray-200 px-1 py-2.5 text-xs">
+              <div key={r.key} className="lift rounded-xl bg-gray-50 px-3 py-2.5 text-xs">
                 <div className="flex justify-between items-center gap-2">
                   <span className="font-medium text-gray-900 truncate">{r.name}</span>
                   <Badge text={r.scheme} />
@@ -384,12 +369,11 @@ function FigureBox({ label, value, sub, tone, onClick, active, children }: {
   return (
     <Tag onClick={onClick}
       className={cn(
-        "register-col text-left",
-        onClick && "transition-colors hover:bg-gray-50",
-        active && "border-blue-600"
+        "stat-tile lift text-left",
+        active && "ring-2 ring-blue-300"
       )}>
       <div className="text-sm text-gray-600">{label}</div>
-      <div className={cn("mt-1 text-4xl font-medium font-mono", tone ?? "text-gray-900")}><span key={value} className="fig-in">{formatNumber(value)}</span></div>
+      <div className={cn("mt-1 text-4xl font-bold tracking-tight font-mono", tone ?? "text-gray-900")}><CountUp text={formatNumber(value)} /></div>
       {sub && <div className="mt-0.5 text-xs text-gray-400">{sub}</div>}
       {children}
     </Tag>

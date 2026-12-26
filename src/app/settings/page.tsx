@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp } from "@/components/ui/motion";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
@@ -155,7 +156,7 @@ export default function SettingsPage() {
           ].map((x) => (
             <div key={x.label} className="p-5">
               <div className="text-xs text-gray-500">{x.label}</div>
-              <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{x.value.toLocaleString("en-IN")}</div>
+              <div className="mt-1 text-2xl font-semibold font-mono text-gray-900"><CountUp text={x.value.toLocaleString("en-IN")} /></div>
               {x.inSchemes !== undefined && (
                 <div className="mt-1 text-xs text-gray-500 truncate" title={t("sync.inYourSchemes", { schemes: visibleSchemes.join(", ") })}>
                   {visibleSchemes.join(", ")}: <b className="font-mono text-gray-700">{x.inSchemes.toLocaleString("en-IN")}</b>

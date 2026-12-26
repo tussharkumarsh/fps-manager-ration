@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp } from "@/components/ui/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
@@ -253,12 +254,12 @@ export default function OtherShopsPage() {
       <div className="card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-gray-100">
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("otherShops.otherShopsTotal")}</div>
-          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{otherCards.length}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900"><CountUp text={otherCards.length} /></div>
         </div>
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("otherShops.detailsSaved")}</div>
           <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
-            {savedCount}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
+            <CountUp text={savedCount} /><span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
           </div>
           <div className="mt-2 h-1.5 rounded-full bg-gray-100 overflow-hidden">
             <div className="bar-grow h-full bg-emerald-500" style={{ width: `${pct}%` }} />
@@ -267,13 +268,13 @@ export default function OtherShopsPage() {
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("otherShops.inPortal")}</div>
           <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
-            {otherCards.length - notInPortal}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
+            <CountUp text={otherCards.length - notInPortal} /><span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
           </div>
         </div>
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("otherShops.withReport")}</div>
           <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
-            {withReport}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
+            <CountUp text={withReport} /><span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
           </div>
         </div>
       </div>
@@ -322,9 +323,9 @@ export default function OtherShopsPage() {
             <button key={f.key} onClick={() => setFilter(f.key)}
               className={cn(
                 "rounded-full px-3 py-1.5 text-xs font-medium transition",
-                filter === f.key ? "bg-gray-900 text-white" : "bg-white text-gray-600 hover:bg-gray-100 shadow-sm"
+                filter === f.key ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-100 shadow-sm"
               )}>
-              {f.label} <span className={cn("ml-1 font-mono", filter === f.key ? "text-gray-300" : "text-gray-400")}>{f.count}</span>
+              {f.label} <span className={cn("ml-1 font-mono", filter === f.key ? "text-white/80" : "text-gray-400")}>{f.count}</span>
             </button>
           ))}
         </div>

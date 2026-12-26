@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import TopBar from "@/components/layout/TopBar";
+import BottomNav from "@/components/layout/BottomNav";
 import { useLoadAllHistory } from "@/hooks/useLoadAllHistory";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -28,9 +29,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <TopBar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)} onClose={() => setMenuOpen(false)} />
       {menuOpen && (
-        <div className="no-print fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />
+        <div className="no-print fixed inset-0 z-30 bg-black/25 backdrop-blur-sm lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />
       )}
       <main className="page min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+      <BottomNav />
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp } from "@/components/ui/motion";
 import NavIcon from "@/components/layout/NavIcon";
 import { useState, useMemo, useRef, Fragment } from "react";
 import { useSession } from "next-auth/react";
@@ -396,7 +397,7 @@ export default function CustomersPage() {
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("customers.active")}</div>
           <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
-            {formatNumber(activeCount)}
+            <CountUp text={formatNumber(activeCount)} />
             <span className="text-sm font-normal text-gray-400"> / {formatNumber(allCustomers.length)}</span>
           </div>
           <div className="mt-1 text-xs text-gray-500">
@@ -406,7 +407,7 @@ export default function CustomersPage() {
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("customers.tookThisMonth", { month: formatMonth(tookMonth) })}</div>
           <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">
-            {formatNumber(activeWhoTook.month)}
+            <CountUp text={formatNumber(activeWhoTook.month)} />
             <span className="text-sm font-normal text-gray-400"> / {formatNumber(activeCount)}</span>
           </div>
           <div className="mt-2 h-1.5 rounded-full bg-gray-100 overflow-hidden">
@@ -415,7 +416,7 @@ export default function CustomersPage() {
         </div>
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("customers.coverage")} · {periodLabel(monthFilter, t("dashboard.allMonths"))}</div>
-          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{coverage === null ? "—" : `${coverage.toFixed(1)}%`}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900"><CountUp text={coverage === null ? "—" : `${coverage.toFixed(1)}%`} /></div>
           <div className="mt-1 text-xs text-gray-500">{t("customers.coverageSub")}</div>
         </div>
       </div>
@@ -443,10 +444,10 @@ export default function CustomersPage() {
                 <button key={p.key} onClick={() => pickFilter(p.key)} title={p.hint}
                   className={cn(
                     "rounded-full px-3 py-1.5 text-xs font-medium transition",
-                    cardFilter === p.key ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    cardFilter === p.key ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                   )}>
                   {p.label}
-                  <span className={cn("ml-1.5 font-mono", cardFilter === p.key ? "text-gray-300" : p.tone ?? "text-gray-400")}>
+                  <span className={cn("ml-1.5 font-mono", cardFilter === p.key ? "text-white/80" : p.tone ?? "text-gray-400")}>
                     {formatNumber(p.count)}
                   </span>
                 </button>

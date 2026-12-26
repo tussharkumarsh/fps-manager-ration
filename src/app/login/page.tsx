@@ -7,6 +7,7 @@ import { useLoadingStore } from "@/store/useLoadingStore";
 import { useStore } from "@/store/useStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
+import NavIcon from "@/components/layout/NavIcon";
 import AppLogo from "@/components/layout/AppLogo";
 
 function LoginForm() {
@@ -54,30 +55,34 @@ function LoginForm() {
   return (
     <div className="min-h-screen flex bg-white">
       {/* Brand panel (large screens) */}
-      <div className="hidden lg:flex lg:w-[52%] flex-col justify-between bg-gray-900 p-14 text-white">
-        <div className="menu-in flex items-center gap-3">
-          <AppLogo className="bg-white text-gray-900" />
+      <div className="hidden lg:flex lg:w-[52%] relative flex-col justify-between overflow-hidden bg-blue-50 p-14 text-gray-900">
+        <div aria-hidden className="glow drift absolute -inset-[15%]" />
+        <div className="menu-in relative flex items-center gap-3">
+          <AppLogo className="bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-apple" />
           <span className="text-lg font-semibold">{t("login.title")}</span>
         </div>
-        <div className="max-w-2xl">
-          <h2 className="login-line text-5xl font-semibold leading-[1.08] tracking-tight [text-wrap:balance]">{t("login.tagline")}</h2>
-          <ul className="mt-12 text-lg text-gray-200">
+        <div className="relative max-w-2xl">
+          <h2 className="login-line text-5xl font-bold leading-[1.08] tracking-tight [text-wrap:balance]">{t("login.tagline")}</h2>
+          <ul className="mt-10 space-y-3 text-base text-gray-800">
             {[t("login.feature1"), t("login.feature2"), t("login.feature3")].map((f, i) => (
-              <li key={f} className="login-row relative py-4" style={{ "--i": i } as React.CSSProperties}>{f}</li>
+              <li key={f} className="login-row flex w-fit items-center gap-3 rounded-2xl bg-white/80 py-3 pl-3 pr-5 shadow-apple" style={{ "--i": i } as React.CSSProperties}>
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"><NavIcon name={["sync", "dashboard", "language"][i]} className="h-[18px] w-[18px]" /></span>
+                {f}
+              </li>
             ))}
           </ul>
         </div>
-        <p className="text-sm text-gray-300">{t("login.footer")}</p>
+        <p className="relative text-sm text-gray-500">{t("login.footer")}</p>
       </div>
 
       {/* Sign-in */}
       <div className="flex flex-1 flex-col px-4 py-6 sm:px-8">
-        <div className="flex justify-end"><LanguageSwitcher onInk={false} /></div>
+        <div className="flex justify-end"><LanguageSwitcher /></div>
 
         <div className="flex flex-1 items-center justify-center py-8">
           <div className="login-line w-full max-w-sm">
             <div className="mb-8 lg:hidden flex flex-col items-center gap-3 text-center">
-              <AppLogo className="bg-gray-900 text-white" />
+              <AppLogo className="bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-apple" />
               <span className="text-lg font-semibold text-apple-label">{t("login.title")}</span>
             </div>
 

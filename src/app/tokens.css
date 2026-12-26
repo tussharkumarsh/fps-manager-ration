@@ -1,51 +1,54 @@
-/* Hallmark · v2.0.0 · theme: almanac (dealt 3/3) · genre: editorial · shape: app screen · redesign: full · motion: by request */
 /* Colours are "L C H" channels so Tailwind can add opacity: oklch(var(--ink) / 0.5). */
 :root {
-  /* Slate stock, the pale printed sheet laid on it, blue-black ink */
-  --paper: 88% 0.012 245;
-  --fill: 90.5% 0.010 245;
-  --well: 94.5% 0.007 245;
-  --sheet: 97.8% 0.004 245;
-  --rule: 89% 0.010 245;
-  --rule-2: 81% 0.013 245;
-  --rule-3: 70% 0.015 245;
-  --muted: 47% 0.018 245;
-  --muted-2: 41% 0.018 245;
-  --ink-4: 36% 0.020 245;
-  --ink-3: 30% 0.022 245;
-  --ink-2: 24% 0.024 245;
-  --ink: 17% 0.026 245;
+  /* Light ground, white cards, near-black text */
+  --paper: 97.2% 0.004 260;
+  --fill: 94% 0.006 260;
+  --well: 97.6% 0.004 260;
+  --sheet: 100% 0 0;
+  --rule: 94% 0.005 260;
+  --rule-2: 89.5% 0.007 260;
+  --rule-3: 76% 0.010 260;
+  --muted: 52.5% 0.014 260;
+  --muted-2: 47% 0.014 260;
+  --ink-4: 41% 0.014 260;
+  --ink-3: 35% 0.013 260;
+  --ink-2: 28% 0.012 260;
+  --ink: 21% 0.010 260;
 
-  /* Chart magenta: the primary action, the current selection, focus */
-  --accent-50: 95.5% 0.014 350;
-  --accent-100: 91% 0.030 350;
-  --accent-200: 84% 0.060 350;
-  --accent-300: 72% 0.115 350;
-  --accent-400: 62% 0.150 350;
-  --accent-500: 52% 0.180 350;
-  --accent: 45% 0.180 350;
-  --accent-700: 37% 0.160 350;
-  --accent-800: 31% 0.130 350;
-  --accent-900: 25% 0.100 350;
+  /* System blue: the main action, the current selection, focus */
+  --accent-50: 97% 0.016 252;
+  --accent-100: 93.5% 0.034 252;
+  --accent-200: 87% 0.070 252;
+  --accent-300: 78% 0.115 252;
+  --accent-400: 68% 0.165 253;
+  --accent-500: 62% 0.200 254;
+  --accent: 55.5% 0.205 256;
+  --accent-700: 49% 0.190 257;
+  --accent-800: 41% 0.150 257;
+  --accent-900: 33% 0.110 257;
 
   /* Series colours for charts and scheme marks, by position */
-  --chart-1: oklch(42% 0.105 250);
-  --chart-2: oklch(70% 0.135 75);
-  --chart-3: oklch(55% 0.095 180);
-  --chart-4: oklch(52% 0.180 350);
-  --chart-5: oklch(60% 0.120 130);
-  --chart-6: oklch(55% 0.135 40);
-  --chart-7: oklch(66% 0.090 230);
-  --chart-8: oklch(45% 0.090 300);
-  --chart-9: oklch(48% 0.050 245);
-  --chart-10: oklch(76% 0.080 110);
+  --chart-1: oklch(60% 0.195 256);
+  --chart-2: oklch(77% 0.150 70);
+  --chart-3: oklch(70% 0.140 165);
+  --chart-4: oklch(62% 0.170 300);
+  --chart-5: oklch(68% 0.180 20);
+  --chart-6: oklch(72% 0.120 215);
+  --chart-7: oklch(74% 0.110 200);
+  --chart-8: oklch(60% 0.170 290);
+  --chart-9: oklch(66% 0.160 140);
+  --chart-10: oklch(58% 0.040 260);
 
-  --font-sans: "Hanken Grotesk", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px oklch(var(--ink) / 0.04), 0 8px 28px -12px oklch(var(--accent-900) / 0.14);
+  --shadow-lift: 0 2px 4px oklch(var(--ink) / 0.05), 0 20px 44px -16px oklch(var(--accent-900) / 0.26);
+  --shadow-float: 0 24px 64px -16px oklch(var(--accent-900) / 0.35);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-micro: 120ms;
-  --dur-short: 240ms;
-  --dur-enter: 480ms;
-  --dur-draw: 800ms;
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-micro: 160ms;
+  --dur-short: 320ms;
+  --dur-enter: 640ms;
+  --dur-draw: 1100ms;
 }

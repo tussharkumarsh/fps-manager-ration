@@ -88,7 +88,7 @@ function Chip({ active, onClick, title, children }: { active: boolean; onClick: 
     <button type="button" onClick={onClick} title={title} aria-pressed={active}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
-        active ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+        active ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
       )}>
       {active && <span aria-hidden>✓</span>}
       {children}

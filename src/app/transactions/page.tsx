@@ -4,6 +4,7 @@ import { useState, useMemo, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, DateRangeFilter, EmptyState, MonthFilter, type Column } from "@/components/ui";
+import { CountUp, Segmented } from "@/components/ui/motion";
 import { newestFirst, searchRows } from "@/lib/tableSearch";
 import { cn, periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
 import { exportRowsToPdf } from "@/lib/pdfExport";
@@ -207,17 +208,8 @@ export default function TransactionsPage() {
           <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("transactions.allMonths")} />
         </Field>
         <Field label={t("transactions.scheme")}>
-          <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
-            {(["ALL", "PHH", "AAY"] as const).map((s) => (
-              <button key={s} onClick={() => setSchemeFilter(s)}
-                className={cn(
-                  "px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
-                  schemeFilter === s ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
-                )}>
-                {s === "ALL" ? t("common.all") : s}
-              </button>
-            ))}
-          </div>
+          <Segmented value={schemeFilter} onChange={setSchemeFilter}
+            options={(["ALL", "PHH", "AAY"] as const).map((s) => ({ value: s, label: s === "ALL" ? t("common.all") : s }))} />
         </Field>
         <Field label={t("transactions.authType")}>
           <select value={authFilter} onChange={(e) => setAuthFilter(e.target.value)} className="input-field w-36 text-xs">
@@ -238,7 +230,7 @@ export default function TransactionsPage() {
       </div>
 
       {/* Summary */}
-      <div className="card grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr divide-x divide-y lg:divide-y-0 divide-gray-100">
+      <div className="card overflow-hidden grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr divide-x divide-y lg:divide-y-0 divide-gray-100">
         <Tile label={t("transactions.title")} value={formatNumber(shown.length)} />
         <Tile label={t("transactions.families")} value={formatNumber(families)} />
         {givenItems.map((k) => (
@@ -274,7 +266,7 @@ function Tile({ label, value, unit }: { label: string; value: string; unit?: str
     <div className="p-4 min-w-0">
       <div className="text-xs text-gray-500 truncate">{label}</div>
       <div className="mt-1 text-xl font-semibold font-mono text-gray-900 truncate">
-        {value}{unit && <span className="ml-1 text-xs font-normal text-gray-400">{unit}</span>}
+        <CountUp text={value} />{unit && <span className="ml-1 text-xs font-normal text-gray-400">{unit}</span>}
       </div>
     </div>
   );

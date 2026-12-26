@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { DataTable, Badge, TabGroup, DateRangeFilter, EmptyState, ColumnPicker, MonthFilter, type Column } from "@/components/ui";
+import { Segmented } from "@/components/ui/motion";
 import { cn, calculateDailySummary, countFamilies, periodLabel, formatNumber, formatDate, dateOnly, getDistinctMonths, getCurrentMonth, activeCustomers, rationMonth } from "@/lib/utils";
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -388,17 +389,11 @@ export default function ReportsPage() {
       {reportType === "scheme" && (
         <>
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
-            {(["PHH", "AAY"] as const).map((s) => (
-              <button key={s} onClick={() => setSchemeView(s)}
-                className={cn(
-                  "px-4 py-1.5 rounded-md text-sm font-medium transition-colors",
-                  schemeView === s ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
-                )}>
-                {s} <span className="font-normal text-gray-400">· {s === "PHH" ? t("dashboard.priorityHousehold") : t("dashboard.antyodaya")}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented value={schemeView} onChange={setSchemeView}
+            options={(["PHH", "AAY"] as const).map((s) => ({
+              value: s,
+              label: <>{s} <span className="font-normal">· {s === "PHH" ? t("dashboard.priorityHousehold") : t("dashboard.antyodaya")}</span></>,
+            }))} />
           <div className="flex gap-2">
             <button onClick={() => printSchemeReport(schemeView)} className="btn-secondary">
               {t("reports.printReport")} ({schemeView})

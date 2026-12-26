@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp } from "@/components/ui/motion";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
@@ -329,7 +330,7 @@ export default function SyncPage() {
       <div className="card grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
         <div className="p-4">
           <div className="text-xs text-gray-500">{t("sync.transactionsLoaded")}</div>
-          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{transactions.length.toLocaleString("en-IN")}</div>
+          <div className="mt-1 text-2xl font-semibold font-mono text-gray-900"><CountUp text={transactions.length.toLocaleString("en-IN")} /></div>
           <div className="mt-1 text-xs text-gray-500">
             {t("sync.uniqueDates")}: {new Set(transactions.map((tx) => tx.date.split(" ")[0])).size}
           </div>

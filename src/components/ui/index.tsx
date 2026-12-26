@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { cn, formatNumber } from "@/lib/utils";
+import { CountUp, useSlidingPill } from "@/components/ui/motion";
 import { searchRows } from "@/lib/tableSearch";
 import NavIcon from "@/components/layout/NavIcon";
 import { useTranslation } from "@/lib/i18n/useTranslation";
@@ -71,13 +72,13 @@ export function KPICard({
 }
 
 // ─── Mini Stat ───
-/** A small figure under a firm rule, for rows of related numbers inside a card. */
+/** A small figure in a tile, for rows of related numbers inside a card. */
 export function MiniStat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
   return (
-    <div className="register-col">
+    <div className="stat-tile lift">
       <div className="text-xs text-gray-500">{label}</div>
       <div className={cn("mt-1 text-2xl font-semibold font-mono", tone ?? "text-gray-900")}>
-        <span key={value} className="fig-in">{typeof value === "number" ? formatNumber(value) : value}</span>
+        <CountUp text={typeof value === "number" ? formatNumber(value) : value} />
       </div>
     </div>
   );
@@ -98,7 +99,7 @@ export function Stat({ label, children }: { label: string; children: ReactNode }
 export function Badge({ text, variant }: { text: string; variant?: string }) {
   const v = variant || text;
   const styles: Record<string, string> = {
-    PHH: "bg-chart-1 text-white",
+    PHH: "bg-blue-100 text-blue-800",
     AAY: "bg-amber-100 text-amber-800",
     Authenticated: "bg-emerald-100 text-emerald-800",
     OTP: "bg-violet-100 text-violet-800",
@@ -113,7 +114,7 @@ export function Badge({ text, variant }: { text: string; variant?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex px-1.5 py-px rounded text-xs font-medium whitespace-nowrap",
+        "inline-flex px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap",
         styles[v] || "bg-gray-100 text-gray-600"
       )}
     >
@@ -152,17 +153,17 @@ export function StockCard({
     { label: t("inventory.distributed"), value: distributed },
   ].filter(Boolean) as { label: string; value: number }[];
   return (
-    <div className="register-col">
+    <div className="stat-tile lift">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-base font-semibold text-gray-900 truncate">{name}</span>
         <span className="text-xs text-gray-400">{unit}</span>
       </div>
       <div className="mt-2 text-xs text-gray-500">{balanceLabel}</div>
       <div className={cn("text-3xl font-semibold font-mono", balance < 0 ? "text-red-600" : "text-gray-900")}>
-        <span key={balance} className="fig-in">{formatNumber(balance)}</span>
+        <CountUp text={formatNumber(balance)} />
       </div>
-      <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-        <div key={pct} className="bar-grow h-full bg-gray-800" style={{ width: `${pct}%` }} />
+      <div className="mt-3 h-2 rounded-full bg-gray-200/70 overflow-hidden">
+        <div key={pct} className={cn("bar-grow h-full rounded-full bg-gradient-to-r", balance < 0 ? "from-red-400 to-red-500" : "from-blue-400 to-blue-600")} style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-1 text-xs text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
       {/* One line per figure, like a page of the stock register. */}
@@ -340,7 +341,7 @@ export function DataTable<T extends object>({
         </span>
       </div>
 
-      <div className="card">
+      <div className="card overflow-hidden">
       <div
         className="overflow-x-auto"
         style={{ maxHeight, overflowY: "auto" }}
@@ -374,7 +375,7 @@ export function DataTable<T extends object>({
             {paged.map((row, i) => (
               <tr
                 key={`${current}-${i}`}
-                className="row-in border-b border-gray-100 transition-colors last:border-0 hover:bg-gray-50"
+                className="row-in border-b border-gray-100 transition-colors last:border-0 hover:bg-blue-50/60"
                 style={{ animationDelay: `${Math.min(i, 16) * 18}ms` }}
               >
                 {columns.map((col) => (
@@ -429,14 +430,18 @@ export function TabGroup({
   active: string;
   onChange: (id: string) => void;
 }) {
+  const { ref, style } = useSlidingPill<HTMLDivElement>(`${active}|${tabs.map((x) => x.label).join()}`);
   return (
-    <div className="mb-5 flex flex-wrap gap-x-6 gap-y-1 border-b border-gray-200">
+    <div ref={ref} className="relative mb-5 flex flex-wrap gap-1">
+      <span aria-hidden className="slide-pill rounded-full bg-blue-600 shadow-pill" style={style} />
       {tabs.map((tab) => (
         <button
           key={tab.id}
           onClick={() => onChange(tab.id)}
+          data-on={active === tab.id}
           aria-pressed={active === tab.id}
-          className="tab"
+          className={cn("relative min-h-[2.25rem] whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors",
+            active === tab.id ? "text-white" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900")}
         >
           {tab.label}
         </button>
@@ -494,7 +499,7 @@ export function ColumnPicker({
         <span className="text-gray-400">▾</span>
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl menu-in border border-gray-900 bg-white shadow-apple-lg">
+        <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl menu-in rounded-2xl bg-white ring-1 ring-gray-200 shadow-apple-lg">
           <div className="flex justify-between border-b border-black/5 px-3 py-2 text-xs">
             <button type="button" onClick={() => onChange(options.map((o) => o.key))} className="text-blue-600 hover:underline">
               {selectAllLabel}
@@ -543,10 +548,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="card px-6 py-12 sm:px-12">
-      <NavIcon name={icon} className="mb-4 h-8 w-8 text-gray-500" />
+    <div className="card px-6 py-12 text-center sm:px-12">
+      <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-blue-600"><NavIcon name={icon} className="h-8 w-8" /></div>
       <h3 className="section-title mb-1">{title}</h3>
-      <p className="text-sm text-gray-500 mb-4 max-w-md">{description}</p>
+      <p className="text-sm text-gray-500 mx-auto mb-4 max-w-md">{description}</p>
       {action}
     </div>
   );

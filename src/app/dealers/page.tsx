@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp } from "@/components/ui/motion";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -269,7 +270,7 @@ export default function DealersPage() {
           ].map((x) => (
             <div key={x.label} className="p-4">
               <div className="text-xs text-gray-500">{x.label}</div>
-              <div className="mt-1 text-2xl font-semibold font-mono text-gray-900">{x.value}</div>
+              <div className="mt-1 text-2xl font-semibold font-mono text-gray-900"><CountUp text={x.value} /></div>
             </div>
           ))}
         </div>
@@ -309,7 +310,7 @@ export default function DealersPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-gray-900">{d.displayName || d.username}</span>
-                      {isSelf && <Tag className="bg-gray-900 text-white">{t("dealers.you")}</Tag>}
+                      {isSelf && <Tag className="bg-blue-600 text-white">{t("dealers.you")}</Tag>}
                       <Tag className={d.role === "admin" ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}>
                         {d.role === "admin" ? t("profile.roleAdmin") : t("profile.roleDealer")}
                       </Tag>
@@ -346,7 +347,7 @@ export default function DealersPage() {
                         <button onClick={() => { setSchemesFpsId(choosingSchemes ? null : d.fpsId); setManageFpsId(null); }}
                           aria-expanded={choosingSchemes}
                           className={cn("rounded-full px-3 py-1.5 text-xs font-medium transition",
-                            choosingSchemes ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100")}>
+                            choosingSchemes ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100")}>
                           {t("dealers.schemes")} {choosingSchemes ? "▴" : "▾"}
                         </button>
                       )}
