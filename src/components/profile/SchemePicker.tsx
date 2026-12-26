@@ -30,7 +30,7 @@ export default function SchemePicker() {
 
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold text-gray-900">{t("profile.schemesTitle")}</h3>
+      <h3 className="section-title">{t("profile.schemesTitle")}</h3>
       <p className="text-xs text-gray-500 mt-0.5">{t("profile.schemesSub")}</p>
       <SchemeChoice options={options} saved={saved} onSave={save} />
     </div>

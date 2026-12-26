@@ -247,7 +247,7 @@ export function GoshwaraTab({
             )}
             {!readOnly && !manualEditing && (
               <button onClick={() => { setManualEditing(true); setManualStatus("idle"); }} className="btn-secondary">
-                ✏️ {t("common.edit")}
+                {t("common.edit")}
               </button>
             )}
             <button onClick={() => printGoshwara("manual")} className="btn-secondary">

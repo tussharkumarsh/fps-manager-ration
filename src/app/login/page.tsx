@@ -6,14 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLoadingStore } from "@/store/useLoadingStore";
 import { useStore } from "@/store/useStore";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import { LANGUAGES } from "@/lib/i18n/translations";
+import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import AppLogo from "@/components/layout/AppLogo";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
-  const { t, language, setLanguage } = useTranslation();
+  const { t } = useTranslation();
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -51,60 +51,38 @@ function LoginForm() {
     router.refresh();
   }
 
-  const languageSwitch = (
-    <div className="flex w-fit gap-0.5 p-0.5 rounded-lg bg-apple-fill">
-      {LANGUAGES.map((lang) => (
-        <button
-          key={lang.code}
-          type="button"
-          onClick={() => setLanguage(lang.code)}
-          className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
-            language === lang.code
-              ? "bg-white text-apple-label shadow-sm"
-              : "text-apple-secondary hover:text-apple-label"
-          }`}
-        >
-          {lang.label}
-        </button>
-      ))}
-    </div>
-  );
-
   return (
-    <div className="min-h-screen flex bg-apple-bg">
+    <div className="min-h-screen flex bg-white">
       {/* Brand panel (large screens) */}
-      <div className="hidden lg:flex lg:w-[44%] flex-col justify-between bg-blue-600 p-12 text-white">
-        <div className="flex items-center gap-3">
-          <AppLogo className="bg-white/15 text-white" />
+      <div className="hidden lg:flex lg:w-[52%] flex-col justify-between bg-gray-900 p-14 text-white">
+        <div className="menu-in flex items-center gap-3">
+          <AppLogo className="bg-white text-gray-900" />
           <span className="text-lg font-semibold">{t("login.title")}</span>
         </div>
-        <div className="max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight">{t("login.tagline")}</h2>
-          <ul className="mt-8 space-y-4 text-sm text-blue-50">
-            {[t("login.feature1"), t("login.feature2"), t("login.feature3")].map((f) => (
-              <li key={f} className="flex gap-3">
-                <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-[11px]">✓</span>
-                <span>{f}</span>
-              </li>
+        <div className="max-w-2xl">
+          <h2 className="login-line text-5xl font-semibold leading-[1.08] tracking-tight [text-wrap:balance]">{t("login.tagline")}</h2>
+          <ul className="mt-12 text-lg text-gray-200">
+            {[t("login.feature1"), t("login.feature2"), t("login.feature3")].map((f, i) => (
+              <li key={f} className="login-row relative py-4" style={{ "--i": i } as React.CSSProperties}>{f}</li>
             ))}
           </ul>
         </div>
-        <p className="text-xs text-blue-200">{t("login.footer")}</p>
+        <p className="text-sm text-gray-300">{t("login.footer")}</p>
       </div>
 
       {/* Sign-in */}
       <div className="flex flex-1 flex-col px-4 py-6 sm:px-8">
-        <div className="flex justify-end">{languageSwitch}</div>
+        <div className="flex justify-end"><LanguageSwitcher onInk={false} /></div>
 
         <div className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-sm">
+          <div className="login-line w-full max-w-sm">
             <div className="mb-8 lg:hidden flex flex-col items-center gap-3 text-center">
-              <AppLogo className="bg-blue-600 text-white" />
+              <AppLogo className="bg-gray-900 text-white" />
               <span className="text-lg font-semibold text-apple-label">{t("login.title")}</span>
             </div>
 
             <div className="mb-6">
-              <h1 className="text-2xl font-semibold tracking-tight text-apple-label">{t("login.welcome")}</h1>
+              <h1 className="page-title">{t("login.welcome")}</h1>
               <p className="text-sm text-apple-secondary mt-1">{t("login.subtitle")}</p>
             </div>
 
@@ -117,7 +95,7 @@ function LoginForm() {
               )}
 
               <div>
-                <label htmlFor="identifier" className="block text-[13px] font-medium text-apple-secondary mb-1">
+                <label htmlFor="identifier" className="block text-sm font-medium text-apple-secondary mb-1">
                   {t("login.loginId")}
                 </label>
                 <input
@@ -135,7 +113,7 @@ function LoginForm() {
 
               <div>
                 <div className="flex items-baseline justify-between mb-1">
-                  <label htmlFor="password" className="block text-[13px] font-medium text-apple-secondary">
+                  <label htmlFor="password" className="block text-sm font-medium text-apple-secondary">
                     {t("login.password")}
                   </label>
                   <button type="button" onClick={() => setShowPassword((v) => !v)}

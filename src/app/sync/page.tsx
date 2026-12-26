@@ -311,7 +311,7 @@ export default function SyncPage() {
     <div className="p-6 space-y-5 max-w-5xl">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("sync.title")}</h1>
+        <h1 className="page-title">{t("sync.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("sync.subtitle")}</p>
         <SchemeFilterNote className="mt-1" />
         {visibleSchemes.length > 0 && <p className="text-xs text-gray-400 mt-0.5">{t("sync.schemeWholeShop")}</p>}
@@ -372,7 +372,7 @@ export default function SyncPage() {
                   </span>{" "}
                   {getMonthName(Number(dealerScmRun.month))} {dealerScmRun.year}
                 </div>
-                <div className="mt-1 text-xs text-gray-500">{dealerScmRun.ok === null ? t("sync.nightlyUnfinished") : dealerScmRun.detail}</div>
+                <div className="mt-1 line-clamp-3 text-xs text-gray-500" title={dealerScmRun.detail ?? undefined}>{dealerScmRun.ok === null ? t("sync.nightlyUnfinished") : dealerScmRun.detail}</div>
                 <div className="mt-1 text-xs text-gray-400">{stamp(dealerScmRun.startedAt)}</div>
               </>
             ) : (
@@ -399,7 +399,7 @@ export default function SyncPage() {
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-4 px-5 py-4 border-b border-gray-100">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-gray-900">{t("sync.portalCardTitle")}</h3>
+            <h3 className="section-title">{t("sync.portalCardTitle")}</h3>
             <p className="text-xs text-gray-500 mt-0.5">
               {!readOnly
                 ? t("sync.portalCardSub", { fps: fpsId, dist: distCode })
@@ -581,7 +581,7 @@ export default function SyncPage() {
             )}
             {syncLogs.length > 0 && (
               <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t("sync.nightlyTransactions")}</h4>
+                <h4 className="text-xs font-semibold text-gray-500 mb-2">{t("sync.nightlyTransactions")}</h4>
                 <DataTable<SyncLog>
                   columns={[
                     { key: "timestamp", label: t("sync.time"), mono: true, render: (v) => stamp(String(v)) },
@@ -600,7 +600,7 @@ export default function SyncPage() {
 
             {scmSyncLogs.length > 0 && (
               <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t("sync.scmTitle")}</h4>
+                <h4 className="text-xs font-semibold text-gray-500 mb-2">{t("sync.scmTitle")}</h4>
                 <DataTable<ScmSyncLog>
                   columns={[
                     { key: "timestamp", label: t("sync.time"), mono: true, render: (v) => stamp(String(v)) },

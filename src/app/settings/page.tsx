@@ -97,7 +97,7 @@ export default function SettingsPage() {
   return (
     <div className="p-6 space-y-5 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("settings.title")}</h1>
+        <h1 className="page-title">{t("settings.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("settings.subtitle")}</p>
         <SchemeFilterNote className="mt-1" />
       </div>
@@ -105,7 +105,7 @@ export default function SettingsPage() {
       {/* Shop details */}
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-4 border-b border-gray-100">
-          <h3 className="text-sm font-semibold text-gray-900">{t("settings.fpsConfiguration")}</h3>
+          <h3 className="section-title">{t("settings.fpsConfiguration")}</h3>
           <span className="text-xs text-gray-400">{t("settings.autoSaved")}</span>
         </div>
         <div className="p-5 space-y-4">

@@ -208,7 +208,7 @@ export default function DealersPage() {
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("dealers.title")}</h1>
+          <h1 className="page-title">{t("dealers.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">{t("dealers.subtitle")}</p>
         </div>
         <button onClick={() => { setShowAdd(!showAdd); setCreateMessage(null); }} className={showAdd ? "btn-secondary" : "btn-primary"}>
@@ -225,7 +225,7 @@ export default function DealersPage() {
       {/* Add dealer */}
       {showAdd && (
         <div className="card p-5">
-          <h3 className="text-sm font-semibold text-gray-900">{t("dealers.addNewDealer")}</h3>
+          <h3 className="section-title">{t("dealers.addNewDealer")}</h3>
           <p className="text-xs text-gray-500 mt-0.5 mb-4">{t("dealers.addHint")}</p>
           <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={t("dealers.fpsId")}>
@@ -278,7 +278,7 @@ export default function DealersPage() {
       {/* Accounts */}
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
-          <h3 className="text-sm font-semibold text-gray-900">{t("dealers.allAccounts")}</h3>
+          <h3 className="section-title">{t("dealers.allAccounts")}</h3>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("dealers.search")}
             className="input-field sm:w-72" />
         </div>
@@ -457,13 +457,13 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div>
       <label className="text-xs font-medium text-gray-600 block mb-1">{label}</label>
       {children}
-      {hint && <p className="mt-1 text-[11px] text-gray-400">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
     </div>
   );
 }
 
 function Tag({ className, children }: { className: string; children: ReactNode }) {
-  return <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", className)}>{children}</span>;
+  return <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", className)}>{children}</span>;
 }
 
 function DangerRow({ label, desc, strong, busy, busyLabel, disabled, onClick }: {

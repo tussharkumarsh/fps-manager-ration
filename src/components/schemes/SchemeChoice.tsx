@@ -58,7 +58,7 @@ export default function SchemeChoice({ options, saved, onSave, compact }: {
             <Chip key={o.scheme} active={picked.includes(o.scheme)} onClick={() => toggle(o.scheme)}
               title={t("profile.schemesCards", { count: formatNumber(o.count) })}>
               {o.scheme}
-              <span className={cn("font-mono text-[11px]", picked.includes(o.scheme) ? "text-white/70" : "text-gray-400")}>
+              <span className={cn("font-mono text-xs", picked.includes(o.scheme) ? "text-white/70" : "text-gray-400")}>
                 {formatNumber(o.count)}
               </span>
             </Chip>

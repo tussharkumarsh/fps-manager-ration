@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { cn, formatNumber } from "@/lib/utils";
 import { searchRows } from "@/lib/tableSearch";
+import NavIcon from "@/components/layout/NavIcon";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { StockFigure } from "@/types";
 
@@ -55,7 +56,7 @@ export function KPICard({
         active && "ring-2 ring-blue-600"
       )}
     >
-      <div className="flex items-center gap-1.5 text-[13px] font-medium text-apple-secondary">
+      <div className="flex items-center gap-1.5 text-sm font-medium text-apple-secondary">
         {!accent && <span className={cn("h-2 w-2 rounded-full flex-shrink-0", colorMap[color] || "bg-blue-600")} />}
         {icon && <span className="mr-1">{icon}</span>}
         {label}
@@ -70,13 +71,13 @@ export function KPICard({
 }
 
 // ─── Mini Stat ───
-/** A small figure in a grey box, for rows of related numbers inside a card. */
+/** A small figure under a firm rule, for rows of related numbers inside a card. */
 export function MiniStat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
   return (
-    <div className="rounded-xl bg-gray-50 px-3 py-2">
-      <div className="text-[11px] text-gray-500">{label}</div>
-      <div className={cn("text-xl font-semibold font-mono", tone ?? "text-gray-900")}>
-        {typeof value === "number" ? formatNumber(value) : value}
+    <div className="register-col">
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className={cn("mt-1 text-2xl font-semibold font-mono", tone ?? "text-gray-900")}>
+        <span key={value} className="fig-in">{typeof value === "number" ? formatNumber(value) : value}</span>
       </div>
     </div>
   );
@@ -87,8 +88,8 @@ export function MiniStat({ label, value, tone }: { label: string; value: string 
 export function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] text-gray-400">{label}</div>
-      <div className="font-mono text-[13px] font-semibold text-gray-800 break-words">{children}</div>
+      <div className="text-xs text-gray-400">{label}</div>
+      <div className="font-mono text-sm font-semibold text-gray-800 break-words">{children}</div>
     </div>
   );
 }
@@ -97,7 +98,7 @@ export function Stat({ label, children }: { label: string; children: ReactNode }
 export function Badge({ text, variant }: { text: string; variant?: string }) {
   const v = variant || text;
   const styles: Record<string, string> = {
-    PHH: "bg-blue-100 text-blue-800",
+    PHH: "bg-chart-1 text-white",
     AAY: "bg-amber-100 text-amber-800",
     Authenticated: "bg-emerald-100 text-emerald-800",
     OTP: "bg-violet-100 text-violet-800",
@@ -112,7 +113,7 @@ export function Badge({ text, variant }: { text: string; variant?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap",
+        "inline-flex px-1.5 py-px rounded text-xs font-medium whitespace-nowrap",
         styles[v] || "bg-gray-100 text-gray-600"
       )}
     >
@@ -151,31 +152,28 @@ export function StockCard({
     { label: t("inventory.distributed"), value: distributed },
   ].filter(Boolean) as { label: string; value: number }[];
   return (
-    <div className="rounded-xl border border-gray-100 p-4">
+    <div className="register-col">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-gray-900 truncate">{name}</span>
+        <span className="text-base font-semibold text-gray-900 truncate">{name}</span>
         <span className="text-xs text-gray-400">{unit}</span>
       </div>
-      <div className="mt-2 text-[11px] text-gray-500">{balanceLabel}</div>
-      <div className={cn("text-2xl font-semibold font-mono", balance < 0 ? "text-red-600" : "text-gray-900")}>
-        {formatNumber(balance)}
+      <div className="mt-2 text-xs text-gray-500">{balanceLabel}</div>
+      <div className={cn("text-3xl font-semibold font-mono", balance < 0 ? "text-red-600" : "text-gray-900")}>
+        <span key={balance} className="fig-in">{formatNumber(balance)}</span>
       </div>
       <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-        <div className="h-full rounded-full bg-blue-500" style={{ width: `${pct}%` }} />
+        <div key={pct} className="bar-grow h-full bg-gray-800" style={{ width: `${pct}%` }} />
       </div>
-      <div className="mt-1 text-[11px] text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
-      {/* Sized by content, wrapping when tight: "3,360.5" must never run into its neighbour. */}
-      <div className="mt-3 flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-gray-100 pt-3 text-[11px]">
-        {figures.map((f) => (
-          <div key={f.label}>
-            <div className="text-gray-400">{f.label}</div>
-            <div className="font-mono text-gray-700">{formatNumber(f.value)}</div>
+      <div className="mt-1 text-xs text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
+      {/* One line per figure, like a page of the stock register. */}
+      <div className="mt-3 text-xs">
+        {[...figures, ...(allotted !== undefined ? [{ label: t("inventory.allotted"), value: allotted }] : [])].map((f) => (
+          <div key={f.label} className="register-row">
+            <div className="text-gray-500">{f.label}</div>
+            <div className="font-mono text-gray-800">{formatNumber(f.value)}</div>
           </div>
         ))}
       </div>
-      {allotted !== undefined && (
-        <div className="mt-2 text-[11px] text-gray-400">{t("inventory.allotted")} {formatNumber(allotted)}</div>
-      )}
     </div>
   );
 }
@@ -342,8 +340,9 @@ export function DataTable<T extends object>({
         </span>
       </div>
 
+      <div className="card">
       <div
-        className="overflow-x-auto rounded-2xl bg-white shadow-apple"
+        className="overflow-x-auto"
         style={{ maxHeight, overflowY: "auto" }}
       >
         <table className="w-full border-collapse text-sm">
@@ -374,10 +373,9 @@ export function DataTable<T extends object>({
           <tbody>
             {paged.map((row, i) => (
               <tr
-                key={i}
-                className={cn(
-                  "border-b border-black/5 last:border-0 hover:bg-[#f5f5f7] transition-colors",
-                )}
+                key={`${current}-${i}`}
+                className="row-in border-b border-gray-100 transition-colors last:border-0 hover:bg-gray-50"
+                style={{ animationDelay: `${Math.min(i, 16) * 18}ms` }}
               >
                 {columns.map((col) => (
                   <td
@@ -414,6 +412,7 @@ export function DataTable<T extends object>({
           </tbody>
         </table>
       </div>
+      </div>
 
       <Pagination page={current} totalPages={totalPages} onChange={setPage} />
     </div>
@@ -431,17 +430,13 @@ export function TabGroup({
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="inline-flex flex-wrap gap-0.5 mb-5 p-0.5 rounded-[10px] bg-apple-fill">
+    <div className="mb-5 flex flex-wrap gap-x-6 gap-y-1 border-b border-gray-200">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           onClick={() => onChange(tab.id)}
-          className={cn(
-            "px-4 py-1.5 rounded-lg text-[13px] font-medium transition-all",
-            active === tab.id
-              ? "bg-white text-apple-label shadow-sm"
-              : "text-apple-secondary hover:text-apple-label"
-          )}
+          aria-pressed={active === tab.id}
+          className="tab"
         >
           {tab.label}
         </button>
@@ -495,11 +490,11 @@ export function ColumnPicker({
         aria-expanded={open}
         className="btn-secondary text-xs flex items-center gap-1.5"
       >
-        ☰ {label} ({selected.length}/{options.length})
+        {label} ({selected.length}/{options.length})
         <span className="text-gray-400">▾</span>
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-black/10 bg-white/90 backdrop-blur-xl shadow-apple-lg">
+        <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl menu-in border border-gray-900 bg-white shadow-apple-lg">
           <div className="flex justify-between border-b border-black/5 px-3 py-2 text-xs">
             <button type="button" onClick={() => onChange(options.map((o) => o.key))} className="text-blue-600 hover:underline">
               {selectAllLabel}
@@ -513,8 +508,8 @@ export function ColumnPicker({
               <label
                 key={o.key}
                 className={cn(
-                  "flex items-center gap-2 mx-1 px-2 py-1.5 rounded-md text-[13px]",
-                  o.locked ? "text-apple-tertiary" : "cursor-pointer hover:bg-blue-600 hover:text-white"
+                  "flex items-center gap-2 mx-1 px-2 py-1.5 rounded-md text-sm",
+                  o.locked ? "text-apple-tertiary" : "cursor-pointer hover:bg-gray-100"
                 )}
               >
                 <input
@@ -541,16 +536,17 @@ export function EmptyState({
   description,
   action,
 }: {
+  /** A NavIcon name. */
   icon: string;
   title: string;
   description: string;
   action?: ReactNode;
 }) {
   return (
-    <div className="card p-12 text-center">
-      <div className="text-4xl mb-3">{icon}</div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-1">{title}</h3>
-      <p className="text-sm text-gray-500 mb-4 max-w-md mx-auto">{description}</p>
+    <div className="card px-6 py-12 sm:px-12">
+      <NavIcon name={icon} className="mb-4 h-8 w-8 text-gray-500" />
+      <h3 className="section-title mb-1">{title}</h3>
+      <p className="text-sm text-gray-500 mb-4 max-w-md">{description}</p>
       {action}
     </div>
   );

@@ -88,11 +88,11 @@ export function ShopDialog({ shopFpsId, onClose }: { shopFpsId: string; onClose:
   );
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="dialog-backdrop" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-apple-lg w-full max-w-lg max-h-[90vh] overflow-y-auto p-5"
         onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <h3 className="text-base font-semibold mb-4">
-          🏪 {existing || shopFpsId ? t("otherShops.editShop") : t("otherShops.addShop")}
+        <h3 className="section-title mb-4">
+          {existing || shopFpsId ? t("otherShops.editShop") : t("otherShops.addShop")}
         </h3>
         {portal && (
           <div className="mb-4 rounded-xl bg-gray-50 px-3 py-2 text-xs">
@@ -108,7 +108,7 @@ export function ShopDialog({ shopFpsId, onClose }: { shopFpsId: string; onClose:
                   <dt className="text-gray-400">{t("otherShops.location")}</dt>
                   <dd>
                     <a href={`https://www.google.com/maps?q=${portal.latitude},${portal.longitude}`} target="_blank" rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline">📍 {t("otherShops.openMap")}</a>
+                      className="text-blue-600 hover:underline">{t("otherShops.openMap")}</a>
                   </dd>
                 </>
               )}
@@ -135,7 +135,7 @@ export function ShopDialog({ shopFpsId, onClose }: { shopFpsId: string; onClose:
           <div>
             {existing && !readOnly && (
               <button onClick={del} disabled={busy} className="text-xs text-red-600 hover:underline">
-                🗑️ {t("otherShops.delete")}
+                {t("otherShops.delete")}
               </button>
             )}
           </div>

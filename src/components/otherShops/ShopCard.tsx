@@ -1,5 +1,6 @@
 "use client";
 
+import NavIcon from "@/components/layout/NavIcon";
 import { useState, type ReactNode } from "react";
 import { cn, formatDate, formatNumber, dateOnly } from "@/lib/utils";
 import { Stat } from "@/components/ui";
@@ -32,8 +33,8 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
   return (
     <div className="pt-3 mt-3 border-t border-gray-100 first:mt-0 first:pt-0 first:border-t-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 mb-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{title}</span>
-        {sub && <span className="text-[11px] text-gray-400">{sub}</span>}
+        <span className="text-xs font-semibold text-gray-500">{title}</span>
+        {sub && <span className="text-xs text-gray-400">{sub}</span>}
       </div>
       {children}
     </div>
@@ -42,10 +43,10 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
 
 function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-2">
-      <div className="text-[11px] text-gray-500 truncate">{label}</div>
+    <div className="min-w-0 border-t border-gray-200 pt-2">
+      <div className="text-xs text-gray-500 truncate">{label}</div>
       <div className="font-mono text-base font-semibold text-gray-900 truncate">{value}</div>
-      {sub && <div className="text-[11px] text-gray-400 truncate">{sub}</div>}
+      {sub && <div className="text-xs text-gray-400 truncate">{sub}</div>}
     </div>
   );
 }
@@ -57,7 +58,7 @@ function Tag({ tone, children }: { tone: "green" | "amber" | "gray" | "blue"; ch
     gray: "bg-gray-100 text-gray-600",
     blue: "bg-blue-600 text-white",
   };
-  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", tones[tone])}>{children}</span>;
+  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
 }
 
 /**
@@ -103,10 +104,10 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
         <div className={cn(
           "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-lg",
           d.own ? "bg-blue-100" : "bg-gray-100"
-        )}>🏪</div>
+        )}><NavIcon name="otherShops" className="h-5 w-5 text-gray-700" /></div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[15px] font-semibold text-gray-900 break-words">
+            <span className="text-base font-semibold text-gray-900 break-words">
               {name || <span className="text-gray-400 font-normal">{t("otherShops.unknownShop")}</span>}
             </span>
             {d.own && <Tag tone="blue">{t("otherShops.yourShop")}</Tag>}
@@ -126,7 +127,7 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
           <button onClick={onEdit}
             className={cn(
               "flex-shrink-0 rounded-full px-3 py-1 text-xs font-medium transition",
-              !saved && !readOnly ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              !saved && !readOnly ? "border border-gray-900 text-gray-900 hover:bg-gray-900 hover:text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
             )}>
             {readOnly ? t("otherShops.view") : saved ? t("otherShops.edit") : t("otherShops.addDetails")}
           </button>
@@ -138,10 +139,10 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
           {call.number && (
             call.masked
-              ? <span className="font-mono text-gray-400" title={t("otherShops.maskedHint")}>📞 {call.number}</span>
-              : <a href={`tel:${call.number}`} className="font-mono text-blue-600 hover:underline">📞 {call.number}</a>
+              ? <span className="inline-flex items-center gap-1.5 font-mono text-gray-400" title={t("otherShops.maskedHint")}><NavIcon name="phone" className="h-3.5 w-3.5" /> {call.number}</span>
+              : <a href={`tel:${call.number}`} className="inline-flex items-center gap-1.5 font-mono text-blue-600 hover:underline"><NavIcon name="phone" className="h-3.5 w-3.5" /> {call.number}</a>
           )}
-          {place && <span>📍 {place}</span>}
+          {place && <span className="inline-flex items-center gap-1.5"><NavIcon name="pin" className="h-3.5 w-3.5" /> {place}</span>}
           {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{t("otherShops.openMap")} ↗</a>}
         </div>
       )}
@@ -190,11 +191,11 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Stat label={t("otherShops.cards")}>
                   {n(reportCards)}
-                  <span className="block text-[11px] font-normal text-gray-500">AAY {n(report.counts.aay.rcs)} · PHH {n(report.counts.phh.rcs)}</span>
+                  <span className="block text-xs font-normal text-gray-500">AAY {n(report.counts.aay.rcs)} · PHH {n(report.counts.phh.rcs)}</span>
                 </Stat>
                 <Stat label={t("otherShops.units")}>
                   {n(reportUnits)}
-                  <span className="block text-[11px] font-normal text-gray-500">AAY {n(report.counts.aay.units)} · PHH {n(report.counts.phh.units)}</span>
+                  <span className="block text-xs font-normal text-gray-500">AAY {n(report.counts.aay.units)} · PHH {n(report.counts.phh.units)}</span>
                 </Stat>
                 <Stat label="*M1ANARC">{n(split ? sumOf((s) => report.counts[s === "AAY" ? "aay" : "phh"].m1anarc) : report.counts.total.m1anarc)}</Stat>
                 <Stat label="*ANAM">{n(split ? sumOf((s) => report.counts[s === "AAY" ? "aay" : "phh"].anam) : report.counts.total.anam)}</Stat>
@@ -210,26 +211,26 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <Stat label={t("otherShops.cards")}>
                     {n(uploadCards)}
-                    <span className="block text-[11px] font-normal text-gray-500">AAY {n(upload.aayCards)} · PHH {n(upload.phhCards)}</span>
+                    <span className="block text-xs font-normal text-gray-500">AAY {n(upload.aayCards)} · PHH {n(upload.phhCards)}</span>
                   </Stat>
                   <Stat label={t("customers.hof")}>
                     <span className="text-pink-700">F {n(f.femaleHof)}</span> · <span className="text-blue-700">M {n(f.maleHof)}</span>
                   </Stat>
                   <Stat label={t("customers.members")}>
                     {n(f.totalMembers ?? upload.members)}
-                    <span className="block text-[11px] font-normal text-gray-500">F {n(f.female)} · M {n(f.male)}</span>
+                    <span className="block text-xs font-normal text-gray-500">F {n(f.female)} · M {n(f.male)}</span>
                   </Stat>
                   <Stat label="UID">
                     <span className="text-emerald-700">{n(f.validUid)}</span>
-                    <span className="block text-[11px] font-normal text-gray-500">{t("customers.invalid")} {n(f.invalidUid)}</span>
+                    <span className="block text-xs font-normal text-gray-500">{t("customers.invalid")} {n(f.invalidUid)}</span>
                   </Stat>
                   <Stat label={t("customers.mobile")}>
                     <span className="text-emerald-700">{n(f.validMobile)}</span>
-                    <span className="block text-[11px] font-normal text-gray-500">{t("customers.invalid")} {n(f.invalidMobile)}</span>
+                    <span className="block text-xs font-normal text-gray-500">{t("customers.invalid")} {n(f.invalidMobile)}</span>
                   </Stat>
                   <Stat label={t("customers.ageGroups")}>
-                    <span className="block text-[11px] font-normal text-gray-600">0–5: {n(f.age0to5)} · 5–12: {n(f.age5to12)}</span>
-                    <span className="block text-[11px] font-normal text-gray-600">12–60: {n(f.age12to60)} · 60+: {n(f.age60plus)}</span>
+                    <span className="block text-xs font-normal text-gray-600">0–5: {n(f.age0to5)} · 5–12: {n(f.age5to12)}</span>
+                    <span className="block text-xs font-normal text-gray-600">12–60: {n(f.age12to60)} · 60+: {n(f.age60plus)}</span>
                   </Stat>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">

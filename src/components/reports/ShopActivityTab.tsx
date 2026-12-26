@@ -189,7 +189,7 @@ export function ShopActivityTab({ aggregateMode, readOnly }: {
         <button onClick={() => window.print()} className="btn-secondary">{t("reports.printReport")}</button>
         {failed && (
           <span className="text-xs text-amber-700" title={failed.detail}>
-            ⚠ {t("reports.activityFailed", { count: failed.count })}
+            {t("reports.activityFailed", { count: failed.count })}
           </span>
         )}
       </div>

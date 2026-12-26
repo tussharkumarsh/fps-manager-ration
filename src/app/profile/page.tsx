@@ -83,7 +83,7 @@ export default function ProfilePage() {
   return (
     <div className="p-6 space-y-5 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("profile.title")}</h1>
+        <h1 className="page-title">{t("profile.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("profile.subtitle")}</p>
       </div>
 
@@ -103,10 +103,10 @@ export default function ProfilePage() {
                   <div className="text-base font-semibold text-gray-900 break-words">{profile.displayName || profile.username}</div>
                   <div className="text-sm text-gray-500">@{profile.username}</div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
                       {profile.role === "admin" ? t("profile.roleAdmin") : t("profile.roleDealer")}
                     </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${profile.active ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${profile.active ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>
                       {profile.active ? t("profile.active") : t("profile.inactive")}
                     </span>
                   </div>
@@ -128,7 +128,7 @@ export default function ProfilePage() {
         <div className="card p-5">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900">{t("profile.changePassword")}</h3>
+              <h3 className="section-title">{t("profile.changePassword")}</h3>
               <p className="text-xs text-gray-500 mt-0.5">{t("profile.pwHint")}</p>
             </div>
             <button type="button" onClick={() => setShowPasswords((v) => !v)}

@@ -307,7 +307,7 @@ export function MachineDistributionTab({
             )}
             {!readOnly && !editing && (
               <button onClick={() => { setEditing(true); setStatus("idle"); }} className="btn-secondary">
-                ✏️ {t("common.edit")}
+                {t("common.edit")}
               </button>
             )}
             <button onClick={() => window.print()} className="btn-secondary">{t("reports.printReport")}</button>

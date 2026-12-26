@@ -222,8 +222,8 @@ export default function OtherShopsPage() {
   if (aggregateMode) {
     return (
       <div className="p-6">
-        <h1 className="text-xl font-bold mb-2">🏪 {t("otherShops.title")}</h1>
-        <EmptyState icon="🏪" title={t("otherShops.title")} description={t("otherShops.pickDealer")} />
+        <h1 className="page-title mb-2">{t("otherShops.title")}</h1>
+        <EmptyState icon="otherShops" title={t("otherShops.title")} description={t("otherShops.pickDealer")} />
       </div>
     );
   }
@@ -240,7 +240,7 @@ export default function OtherShopsPage() {
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("otherShops.title")}</h1>
+          <h1 className="page-title">{t("otherShops.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">{t("otherShops.subtitle")}</p>
           <SchemeFilterNote className="mt-1" />
         </div>
@@ -261,7 +261,7 @@ export default function OtherShopsPage() {
             {savedCount}<span className="text-sm font-normal text-gray-400"> / {otherCards.length}</span>
           </div>
           <div className="mt-2 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+            <div className="bar-grow h-full bg-emerald-500" style={{ width: `${pct}%` }} />
           </div>
         </div>
         <div className="p-4">
@@ -303,7 +303,7 @@ export default function OtherShopsPage() {
             {syncLines.map((l) => (
               <div key={l.code} title={l.detail}
                 className={l.ok ? "text-emerald-700" : l.down ? "text-amber-700" : "text-red-700"}>
-                {l.ok ? "✓" : l.down ? "⚠" : "✕"} {l.text}
+                {l.ok ? "✓" : l.down ? "!" : "✕"} {l.text}
               </div>
             ))}
             {uploadLine && (

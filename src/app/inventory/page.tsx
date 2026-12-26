@@ -46,7 +46,7 @@ function SchemeSplit({ split }: { split: Record<string, number> }) {
     });
   if (parts.length === 0) return null;
   return (
-    <div className="text-[10px] text-gray-400 whitespace-nowrap">
+    <div className="text-xs text-gray-400 whitespace-nowrap">
       {parts.map(([scheme, q]) => `${scheme} ${formatNumber(q)}`).join(" · ")}
     </div>
   );
@@ -426,7 +426,7 @@ export default function InventoryPage() {
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("inventory.title")}</h1>
+          <h1 className="page-title">{t("inventory.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">
             {aggregateMode ? t("inventory.allDealers") : `FPS ${viewingDealer?.fpsId ?? settings.fpsId}`} · {monthLabel}
           </p>
@@ -461,8 +461,8 @@ export default function InventoryPage() {
       {/* Where the figures come from (one dealer) */}
       {!aggregateMode && !loading && inventoryItems.length > 0 && (
         <div className={cn(
-          "card p-4 flex flex-wrap items-center justify-between gap-3 border-l-4",
-          govSynced ? "border-l-emerald-500" : "border-l-amber-400"
+          "card p-4 flex flex-wrap items-center justify-between gap-3",
+          govSynced ? "card-ok" : "card-warn"
         )}>
           <div className="min-w-0">
             <div className="text-sm font-medium text-gray-900">
@@ -483,14 +483,14 @@ export default function InventoryPage() {
         <div className="card p-12 text-center text-gray-400">{t("common.loading")}</div>
       ) : aggregateMode ? (
         aggregateRows.length === 0 ? (
-          <EmptyState icon="📦" title={t("inventory.noDataTitle")} description={t("inventory.noDataDesc")} />
+          <EmptyState icon="inventory" title={t("inventory.noDataTitle")} description={t("inventory.noDataDesc")} />
         ) : (
           <>
             {itemSummaryCards}
 
             <div className="card overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100">
-                <h3 className="text-sm font-semibold text-gray-900">{t("inventory.monthlyStockLedger")} — {t("inventory.allDealers")}</h3>
+                <h3 className="section-title">{t("inventory.monthlyStockLedger")} — {t("inventory.allDealers")}</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
@@ -512,7 +512,7 @@ export default function InventoryPage() {
                         <Num muted>{row.source === "allotment" ? "—" : formatNumber(row.opening)}</Num>
                         <Num>
                           {formatNumber(row.received)}
-                          {row.source === "allotment" && <div className="text-[10px] text-amber-700">{t("inventory.allotted")}</div>}
+                          {row.source === "allotment" && <div className="text-xs text-amber-700">{t("inventory.allotted")}</div>}
                         </Num>
                         <Num>{formatNumber(row.distributed)}</Num>
                         <Closing value={row.closing} />
@@ -527,7 +527,7 @@ export default function InventoryPage() {
       ) : schemeMode ? (
         <>
           {/* The chosen schemes' stock, from the SCM data */}
-          <div className="card p-4 border-l-4 border-l-blue-500 text-sm">
+          <div className="card card-accent p-4 text-sm">
             <div className="font-medium text-gray-900">
               {t("inventory.schemeStockTitle", { schemes: chosenStockSchemes.join(", ") })}
             </div>
@@ -536,7 +536,7 @@ export default function InventoryPage() {
           {scmLoading ? (
             <div className="card p-12 text-center text-gray-400">{t("common.loading")}</div>
           ) : schemeStock.length === 0 ? (
-            <EmptyState icon="📦" title={t("inventory.noScmTitle")} description={t("inventory.noScmDesc")} />
+            <EmptyState icon="inventory" title={t("inventory.noScmTitle")} description={t("inventory.noScmDesc")} />
           ) : (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -547,7 +547,7 @@ export default function InventoryPage() {
               </div>
               <div className="card overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-100">
-                  <h3 className="text-sm font-semibold text-gray-900">
+                  <h3 className="section-title">
                     {t("inventory.monthlyStockLedger")} — {chosenStockSchemes.join(", ")}
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">{t("inventory.ledgerSub")}</p>
@@ -586,11 +586,11 @@ export default function InventoryPage() {
           )}
         </>
       ) : inventoryItems.length === 0 ? (
-        <EmptyState icon="📦" title={t("inventory.noItemsTitle")} description={t("inventory.noItemsDesc")} />
+        <EmptyState icon="inventory" title={t("inventory.noItemsTitle")} description={t("inventory.noItemsDesc")} />
       ) : (
         <>
           {noStockScheme && (
-            <div className="card p-4 border-l-4 border-l-amber-500 text-sm text-gray-700">
+            <div className="card card-warn p-4 text-sm text-gray-700">
               {t("inventory.noStockScheme", { schemes: visibleSchemes.join(", ") })}
             </div>
           )}
@@ -598,7 +598,7 @@ export default function InventoryPage() {
 
           <div className="card overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100">
-              <h3 className="text-sm font-semibold text-gray-900">{t("inventory.monthlyStockLedger")}</h3>
+              <h3 className="section-title">{t("inventory.monthlyStockLedger")}</h3>
               <p className="text-xs text-gray-500 mt-0.5">{t("inventory.ledgerSub")}</p>
             </div>
             <div className="overflow-x-auto">
@@ -789,27 +789,27 @@ function StockTile({ name, unit, source, opening, received, distributed, closing
   return (
     <div className="card p-4">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-gray-900 truncate">{name}</span>
+        <span className="text-base font-semibold text-gray-900 truncate">{name}</span>
         <span className="text-xs text-gray-400">{unit}</span>
       </div>
-      <div className="mt-2 text-[11px] text-gray-500">{t("inventory.inStock")}</div>
-      <div className={cn("text-2xl font-semibold font-mono", closing < 0 ? "text-red-600" : "text-gray-900")}>
-        {formatNumber(closing)}
+      <div className="mt-2 text-xs text-gray-500">{t("inventory.inStock")}</div>
+      <div className={cn("text-3xl font-semibold font-mono", closing < 0 ? "text-red-600" : "text-gray-900")}>
+        <span key={closing} className="fig-in">{formatNumber(closing)}</span>
       </div>
       <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-        <div className="h-full rounded-full bg-blue-500" style={{ width: `${pct}%` }} />
+        <div key={pct} className="bar-grow h-full bg-gray-800" style={{ width: `${pct}%` }} />
       </div>
-      <div className="mt-1 text-[11px] text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
-      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3 text-[11px]">
-        <div>
+      <div className="mt-1 text-xs text-gray-500">{t("inventory.givenOutPct", { pct })}</div>
+      <div className="mt-3 text-xs">
+        <div className="register-row">
           <div className="text-gray-400">{t("inventory.opening")}</div>
           <div className="font-mono text-gray-700">{showOpening ? formatNumber(opening) : "—"}</div>
         </div>
-        <div>
+        <div className="register-row">
           <div className="text-gray-400 truncate">{t(inLabel)}</div>
           <div className="font-mono text-gray-700">{formatNumber(received)}</div>
         </div>
-        <div>
+        <div className="register-row">
           <div className="text-gray-400">{t("inventory.distributed")}</div>
           <div className="font-mono text-gray-700">{formatNumber(distributed)}</div>
         </div>

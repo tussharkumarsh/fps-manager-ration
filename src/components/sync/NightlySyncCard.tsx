@@ -45,7 +45,7 @@ export function NightlySyncCard({ runs }: { runs: SyncRun[] | null }) {
 
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold text-gray-900">{t("sync.nightlyTitle")}</h3>
+      <h3 className="section-title">{t("sync.nightlyTitle")}</h3>
       <p className="text-xs text-gray-500 mt-0.5 mb-3 max-w-3xl">{t("sync.nightlySub")}</p>
       {runs === null ? (
         <div className="text-xs text-gray-400">…</div>

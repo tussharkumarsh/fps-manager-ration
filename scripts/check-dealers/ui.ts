@@ -248,9 +248,9 @@ export interface GoshwaraRead {
   cards: number | null;
 }
 
-/** Goshwara → Daily Goshwara: the TOTAL row (start stock, given, remaining, card qty). */
+/** Daily Goshwara: the TOTAL row (start stock, given, remaining, card qty). */
 export async function readDailyGoshwara(page: Page, baseUrl: string, month: string): Promise<GoshwaraRead | null> {
-  await reportTab(page, baseUrl, month, "Goshwara");
+  await reportTab(page, baseUrl, month, "Daily Goshwara");
   const table = await tableRows(page, "Remain Stock");
   if (!table) return null;
   const items = table.head[table.head.length - 1].map((h) => itemName(h));

@@ -45,7 +45,7 @@ function SchemeRows({ count, of }: { count: SchemeCount; of?: SchemeCount }) {
             </div>
             {of && (
               <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                <div className={cn("h-full rounded-full", schemeColor(scheme).bar)} style={{ width: `${pct(n, whole)}%` }} />
+                <div className={cn("bar-grow h-full", schemeColor(scheme).bar)} style={{ width: `${pct(n, whole)}%` }} />
               </div>
             )}
           </div>
@@ -103,42 +103,42 @@ function CoverageCard({ s, fileMode, dealersWithoutList }: { s: FamilySummary; f
   const took = s.collected.total + s.disabledServed.total + s.otherShop.total + s.unlisted.total;
   const value = registered > 0 ? (took / registered) * 100 : 0;
   const parts = [
-    { label: t("dashboard.eqMyCustomers"), count: s.collected.total, tone: "text-emerald-700", bar: "bg-emerald-500" },
+    { label: t("dashboard.eqMyCustomers"), count: s.collected.total, bar: "bg-emerald-400" },
     // Shown only when some disabled card took ration, as in the sum below.
     ...(s.disabledServed.total > 0
-      ? [{ label: t("dashboard.eqDisabled"), count: s.disabledServed.total, tone: "text-amber-700", bar: "bg-amber-500" }]
+      ? [{ label: t("dashboard.eqDisabled"), count: s.disabledServed.total, bar: "bg-amber-400" }]
       : []),
-    { label: t("dashboard.eqOtherShop"), count: s.otherShop.total, tone: "text-cyan-700", bar: "bg-cyan-500" },
-    { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, tone: "text-indigo-700", bar: "bg-indigo-500" },
+    { label: t("dashboard.eqOtherShop"), count: s.otherShop.total, bar: "bg-cyan-400" },
+    { label: t(fileMode ? "dashboard.eqNotInFile" : "dashboard.eqNotInMaster"), count: s.unlisted.total, bar: "bg-indigo-400" },
   ];
   return (
-    <div className="rounded-xl bg-blue-50/50 p-5 mb-4">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+    <div className="mb-6 bg-gray-900 p-6 text-white sm:p-8">
+      <div className="flex flex-wrap items-end gap-x-12 gap-y-6">
         <div>
-          <div className="text-[13px] font-medium text-gray-600">{t("dashboard.coverage")}</div>
-          <div className="mt-1 text-5xl font-bold tracking-tight font-mono text-blue-600">{registered > 0 ? `${value.toFixed(2)}%` : "—"}</div>
-          <div className="mt-1 text-xs text-gray-500">
+          <div className="text-sm font-medium text-gray-200">{t("dashboard.coverage")}</div>
+          <div className="mt-2 text-6xl font-medium leading-none font-mono"><span key={value} className="fig-in">{registered > 0 ? `${value.toFixed(2)}%` : "—"}</span></div>
+          <div className="mt-3 text-sm text-gray-300">
             {registered > 0
               ? t("dashboard.coverageSub", { took: formatNumber(took), registered: formatNumber(registered) })
               : t("dashboard.coverageNoList")}
           </div>
           {dealersWithoutList.length > 0 && (
-            <div className="mt-1 text-xs text-amber-700">
+            <div className="mt-1 text-xs text-amber-200">
               {t("dashboard.coverageExcludes", { dealers: dealersWithoutList.join(", ") })}
             </div>
           )}
         </div>
         <div className="flex-1 min-w-[240px]">
-          <div className="flex h-2.5 rounded-full bg-gray-100 overflow-hidden">
+          <div className="bar-grow flex h-4 bg-gray-700 overflow-hidden">
             {parts.map((p) => (
               <div key={p.label} className={p.bar} style={{ width: `${registered > 0 ? Math.min(100, (p.count / registered) * 100) : 0}%` }} />
             ))}
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
             {parts.map((p) => (
-              <span key={p.label} className="inline-flex items-center gap-1.5 text-gray-500">
-                <span className={cn("h-2 w-2 rounded-full", p.bar)} />
-                {p.label} <b className={cn("font-mono", p.tone)}>{formatNumber(p.count)}</b>
+              <span key={p.label} className="inline-flex items-center gap-2 text-gray-200">
+                <span className={cn("h-2.5 w-2.5", p.bar)} />
+                {p.label} <b className="font-mono text-white">{formatNumber(p.count)}</b>
               </span>
             ))}
           </div>
@@ -234,7 +234,7 @@ export function FamilySummarySection({
     <>
       <div className="card p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.familySummary")}</h3>
+          <h3 className="section-title">{t("dashboard.familySummary")}</h3>
           <div className="text-xs text-gray-500">
             {t("dashboard.familiesServed", { count: formatNumber(totalServed) })} ·{" "}
             {t("dashboard.transactionsCount", { count: formatNumber(s.transactions) })}
@@ -244,7 +244,7 @@ export function FamilySummarySection({
         <CoverageCard s={coverage} fileMode={fileMode} dealersWithoutList={dealersWithoutList} />
 
         {/* The three figures a dealer looks at first */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <FigureBox label={t("dashboard.registeredFamilies")} value={allRegistered(s).total}
             sub={t("dashboard.activeAndDisabled", {
               active: formatNumber(s.registered.total), disabled: formatNumber(s.disabledRegistered.total),
@@ -265,8 +265,8 @@ export function FamilySummarySection({
         </div>
 
         {/* Others served at this shop: small, each opens its list */}
-        <div className="mt-4">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-gray-500 mb-2">{t("dashboard.alsoServed")}</div>
+        <div className="mt-7">
+          <div className="text-sm font-medium text-gray-600 mb-2">{t("dashboard.alsoServed")}</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {([
               { key: "otherShop", label: t("dashboard.otherShopFamilies"), sub: t("dashboard.otherShopSub"), count: s.otherShop.total, dot: "bg-cyan-500" },
@@ -303,7 +303,7 @@ export function FamilySummarySection({
             {tabs.map((tb) => (
               <button key={tb.key} onClick={() => { setTab(tb.key); setExpanded(false); }}
                 className={cn(
-                  "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                  "rounded px-3 py-1.5 text-xs font-medium transition-colors",
                   tab === tb.key ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 )}>
                 {tb.label}
@@ -315,7 +315,7 @@ export function FamilySummarySection({
             {["ALL", ...listSchemes].map((f) => (
               <button key={f} onClick={() => { setSchemeFilter(f); setExpanded(false); }}
                 className={cn(
-                  "px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all",
+                  "px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors",
                   pickedScheme === f ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
                 )}>
                 {f === "ALL" ? t("dashboard.all") : f}
@@ -327,7 +327,7 @@ export function FamilySummarySection({
         {/* Other-shop families: which shops they belong to */}
         {tab === "otherShop" && otherShopsByHome.length > 0 && (
           <div className="mb-4 rounded-xl bg-gray-50 px-3 py-2.5">
-            <div className="text-[11px] font-medium text-gray-500 mb-1.5">{t("dashboard.homeShops")}</div>
+            <div className="text-xs font-medium text-gray-500 mb-1.5">{t("dashboard.homeShops")}</div>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
               {otherShopsByHome.map(([fps, count]) => (
                 <span key={fps || "unknown"} className="inline-flex items-center gap-1.5">
@@ -342,9 +342,9 @@ export function FamilySummarySection({
         {rows.length === 0 ? (
           <div className="text-center text-xs text-gray-400 py-6">{t("dashboard.noneHere")}</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6">
             {visible.map((r) => (
-              <div key={r.key} className="rounded-xl border border-gray-100 px-3 py-2 text-xs">
+              <div key={r.key} className="border-t border-gray-200 px-1 py-2.5 text-xs">
                 <div className="flex justify-between items-center gap-2">
                   <span className="font-medium text-gray-900 truncate">{r.name}</span>
                   <Badge text={r.scheme} />
@@ -384,12 +384,12 @@ function FigureBox({ label, value, sub, tone, onClick, active, children }: {
   return (
     <Tag onClick={onClick}
       className={cn(
-        "rounded-xl border p-4 text-left",
-        onClick && "transition hover:bg-gray-50",
-        active ? "border-blue-300" : "border-gray-100"
+        "register-col text-left",
+        onClick && "transition-colors hover:bg-gray-50",
+        active && "border-blue-600"
       )}>
-      <div className="text-xs text-gray-500">{label}</div>
-      <div className={cn("mt-1 text-2xl font-semibold font-mono", tone ?? "text-gray-900")}>{formatNumber(value)}</div>
+      <div className="text-sm text-gray-600">{label}</div>
+      <div className={cn("mt-1 text-4xl font-medium font-mono", tone ?? "text-gray-900")}><span key={value} className="fig-in">{formatNumber(value)}</span></div>
       {sub && <div className="mt-0.5 text-xs text-gray-400">{sub}</div>}
       {children}
     </Tag>
@@ -410,7 +410,7 @@ export function MonthWiseFamilyTable({
   const td = "px-3 py-2 text-right font-mono whitespace-nowrap";
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.monthWise")}</h3>
+      <h3 className="section-title">{t("dashboard.monthWise")}</h3>
       <p className="text-xs text-gray-400 mt-0.5 mb-3">{t("dashboard.monthWiseNote")}</p>
       <div className="overflow-x-auto -mx-5 px-5">
         <table className="w-full text-xs">

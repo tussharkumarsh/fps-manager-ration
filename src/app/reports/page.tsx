@@ -267,8 +267,8 @@ export default function ReportsPage() {
   if (allTransactions.length === 0) {
     return (
       <div className="p-6 space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("reports.title")}</h1>
-        <EmptyState icon="📑" title={t("reports.noDataTitle")} description={t("reports.noDataDesc")} />
+        <h1 className="page-title">{t("reports.title")}</h1>
+        <EmptyState icon="reports" title={t("reports.noDataTitle")} description={t("reports.noDataDesc")} />
       </div>
     );
   }
@@ -277,7 +277,7 @@ export default function ReportsPage() {
     <div className="p-6 space-y-5">
       {/* Header */}
       <div className="no-print">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("reports.title")}</h1>
+        <h1 className="page-title">{t("reports.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">
           {scopeLabel} · {monthLabel} · {t("transactions.recordsOf", { shown: formatNumber(scopedTransactions.length), total: formatNumber(transactions.length) })}
         </p>
@@ -392,7 +392,7 @@ export default function ReportsPage() {
             {(["PHH", "AAY"] as const).map((s) => (
               <button key={s} onClick={() => setSchemeView(s)}
                 className={cn(
-                  "px-4 py-1.5 rounded-md text-sm font-medium transition-all",
+                  "px-4 py-1.5 rounded-md text-sm font-medium transition-colors",
                   schemeView === s ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
                 )}>
                 {s} <span className="font-normal text-gray-400">· {s === "PHH" ? t("dashboard.priorityHousehold") : t("dashboard.antyodaya")}</span>

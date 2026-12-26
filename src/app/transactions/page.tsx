@@ -84,7 +84,7 @@ export default function TransactionsPage() {
         render: (_v, row) => (
           <div>
             <div className="text-gray-900">{row.customerName || <span className="text-gray-400">—</span>}</div>
-            <div className="font-mono text-[11px] text-gray-400">{row.srcNo}</div>
+            <div className="font-mono text-xs text-gray-400">{row.srcNo}</div>
           </div>
         ) },
       { key: "scheme", label: t("transactions.scheme"),
@@ -174,9 +174,9 @@ export default function TransactionsPage() {
   if (allTransactions.length === 0) {
     return (
       <div className="p-6 space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("transactions.title")}</h1>
+        <h1 className="page-title">{t("transactions.title")}</h1>
         <EmptyState
-          icon="📋"
+          icon="transactions"
           title={t("transactions.noDataTitle")}
           description={t("transactions.noDataDesc")}
         />
@@ -189,7 +189,7 @@ export default function TransactionsPage() {
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("transactions.title")}</h1>
+          <h1 className="page-title">{t("transactions.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">
             {periodLabel(monthFilter, t("transactions.allMonths"), fromDate, toDate)} ·{" "}
             {t("transactions.recordsOf", { shown: formatNumber(shown.length), total: formatNumber(transactions.length) })}
@@ -211,7 +211,7 @@ export default function TransactionsPage() {
             {(["ALL", "PHH", "AAY"] as const).map((s) => (
               <button key={s} onClick={() => setSchemeFilter(s)}
                 className={cn(
-                  "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                  "px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
                   schemeFilter === s ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
                 )}>
                 {s === "ALL" ? t("common.all") : s}
@@ -263,7 +263,7 @@ export default function TransactionsPage() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[11px] font-medium text-gray-500">{label}</div>
+      <div className="mb-1 text-xs font-medium text-gray-500">{label}</div>
       {children}
     </div>
   );

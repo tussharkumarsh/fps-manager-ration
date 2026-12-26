@@ -73,7 +73,7 @@ export function ScmPortalCheck({
     <div className="card overflow-hidden">
       <div className="flex justify-between items-start gap-3 flex-wrap px-5 py-4 border-b border-gray-100">
         <div className="min-w-0 max-w-3xl">
-          <h3 className="text-sm font-semibold text-gray-900">{t("inventory.scmCheckTitle")}</h3>
+          <h3 className="section-title">{t("inventory.scmCheckTitle")}</h3>
           <p className="text-xs text-gray-500 mt-0.5">{t("inventory.scmCheckSub")}</p>
         </div>
         <button onClick={check} disabled={checking !== null} className="btn-secondary whitespace-nowrap">

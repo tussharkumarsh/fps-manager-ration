@@ -34,8 +34,6 @@ interface AppState {
   addScmSyncLog: (log: Omit<ScmSyncLog, "id">) => void;
 
   // UI state
-  sidebarOpen: boolean;
-  toggleSidebar: () => void;
 
   // Inventory
   inventoryItems: InventoryItem[];
@@ -184,8 +182,6 @@ export const useStore = create<AppState>()(
         })),
 
       // UI
-      sidebarOpen: true,
-      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
 
       // Inventory
       inventoryItems: [],

@@ -1,4 +1,4 @@
-/** Line icons for the sidebar, one per page; 20px, drawn in the current text colour. */
+/** Line icons for the header and page details; 20px, drawn in the current text colour. */
 const PATHS: Record<string, string[]> = {
   dashboard: ["M4 13h6V4H4z", "M14 20h6v-9h-6z", "M4 20h6v-3H4z", "M14 7h6V4h-6z"],
   transactions: ["M8 6h12", "M8 12h12", "M8 18h12", "M4 6h.01", "M4 12h.01", "M4 18h.01"],
@@ -13,6 +13,9 @@ const PATHS: Record<string, string[]> = {
   signOut: ["M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4", "M16 17l5-5-5-5", "M21 12H9"],
   collapse: ["M15 18l-6-6 6-6"],
   expand: ["M9 18l6-6-6-6"],
+  phone: ["M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"],
+  edit: ["M12 20h9", "M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"],
+  pin: ["M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0116 0z", "M12 13a3 3 0 100-6 3 3 0 000 6z"],
   menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
   close: ["M18 6L6 18", "M6 6l12 12"],
   eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z", "M12 15a3 3 0 100-6 3 3 0 000 6z"],

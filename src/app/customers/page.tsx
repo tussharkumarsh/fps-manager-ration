@@ -1,5 +1,6 @@
 "use client";
 
+import NavIcon from "@/components/layout/NavIcon";
 import { useState, useMemo, useRef, Fragment } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
@@ -335,7 +336,7 @@ export default function CustomersPage() {
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="max-w-3xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("customers.title")}</h1>
+          <h1 className="page-title">{t("customers.title")}</h1>
           <p className="text-sm text-gray-500 mt-1">{t("customers.subtitle")}</p>
         </div>
         {!readOnly && (
@@ -371,7 +372,7 @@ export default function CustomersPage() {
       {/* Add customer form */}
       {showAdd && (
         <div className="card p-4">
-          <h3 className="text-sm font-semibold mb-3">{t("customers.addNewCustomer")}</h3>
+          <h3 className="section-title mb-3">{t("customers.addNewCustomer")}</h3>
           <div className="flex gap-3 items-end flex-wrap">
             <div className="flex-1 min-w-[180px]">
               <label className="text-xs font-medium text-gray-500 block mb-1">{t("customers.srcNoLabel")}</label>
@@ -409,7 +410,7 @@ export default function CustomersPage() {
             <span className="text-sm font-normal text-gray-400"> / {formatNumber(activeCount)}</span>
           </div>
           <div className="mt-2 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${monthPct}%` }} />
+            <div className="bar-grow h-full bg-emerald-500" style={{ width: `${monthPct}%` }} />
           </div>
         </div>
         <div className="p-4">
@@ -421,7 +422,7 @@ export default function CustomersPage() {
 
       {hidden.count > 0 && (
         <p className="text-xs text-gray-500">
-          ℹ️ {t(fileMode ? "customers.hiddenNotInFile" : "customers.hiddenNoTxn", { count: formatNumber(hidden.count) })}
+          {t(fileMode ? "customers.hiddenNotInFile" : "customers.hiddenNoTxn", { count: formatNumber(hidden.count) })}
         </p>
       )}
       <SchemeFilterNote />
@@ -429,7 +430,7 @@ export default function CustomersPage() {
       {/* Customer list */}
       {customers.length === 0 && cardFilter === "all" ? (
         <EmptyState
-          icon="👥"
+          icon="customers"
           title={t("customers.noCustomersTitle")}
           description={t("customers.noCustomersDesc")}
         />
@@ -505,18 +506,18 @@ export default function CustomersPage() {
                         onClick={() => toggleExpanded(dealer)}
                       >
                         <td className="px-2 py-2.5 text-center">
-                          <span className={cn("inline-block text-[10px] text-gray-400 transition-transform", isOpen && "rotate-90")}>▶</span>
+                          <span className={cn("inline-block text-xs text-gray-400 transition-transform", isOpen && "rotate-90")}>▶</span>
                         </td>
                         {showDealerColumn && (
                           <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-600">{dealer.dealerName || "—"}</td>
                         )}
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           <div className="font-mono text-xs text-gray-900">{c.srcNo}</div>
-                          {c.sNo != null && <div className="text-[11px] text-gray-400">{t("customers.sNo")} {c.sNo}</div>}
+                          {c.sNo != null && <div className="text-xs text-gray-400">{t("customers.sNo")} {c.sNo}</div>}
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           <div className="text-gray-900 font-medium">{c.name || "—"}</div>
-                          <div className="text-[11px] text-gray-400">
+                          <div className="text-xs text-gray-400">
                             {[c.areaType, memberTotal ? `${memberTotal} ${t("customers.members").toLowerCase()}` : ""].filter(Boolean).join(" · ") || " "}
                           </div>
                         </td>
@@ -557,7 +558,7 @@ export default function CustomersPage() {
                                 title={t("customers.editMobile")}
                                 aria-label={t("customers.editMobile")}
                               >
-                                ✎
+                                <NavIcon name="edit" className="h-3.5 w-3.5" />
                               </button>
                             )}
                           </div>
@@ -712,7 +713,7 @@ export default function CustomersPage() {
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] text-gray-400">{label}</div>
+      <div className="text-xs text-gray-400">{label}</div>
       <div className="font-medium text-gray-800 break-words">{children}</div>
     </div>
   );

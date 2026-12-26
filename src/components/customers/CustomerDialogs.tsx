@@ -20,9 +20,9 @@ function CustomerDialog({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="dialog-backdrop" onClick={onClose}>
       <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-sm font-semibold mb-1">{title}</h3>
+        <h3 className="section-title mb-1">{title}</h3>
         <p className="text-xs text-gray-500 mb-3">
           {customer.name} ({customer.srcNo})
         </p>

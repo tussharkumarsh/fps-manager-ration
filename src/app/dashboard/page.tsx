@@ -25,7 +25,9 @@ import type { Customer, StockFigure, Transaction } from "@/types";
 import { itemKey, itemLabel, itemsIn, itemUnit, normalizeUnit } from "@/lib/commodities";
 
 /** Bar colours for the daily item chart, by position (any number of items). */
-const ITEM_COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#dc2626", "#4f46e5", "#ca8a04"];
+const ITEM_COLORS = Array.from({ length: 10 }, (_, i) => `var(--chart-${i + 1})`);
+
+const TIP_STYLE = { fontSize: 13, borderRadius: 2, border: "1px solid oklch(var(--ink))", background: "oklch(var(--sheet))" };
 
 /** Saved stock figures for a ration month ("YYYY-MM") or "ALL"; null while loading or when they can't be read. */
 function useStock(monthFilter: string, viewingFpsId: string | undefined, ready: boolean) {
@@ -67,7 +69,7 @@ function SplitPie({ data, colors }: { data: { name: string; value: number }[]; c
         <Pie data={data} cx="50%" cy="50%" innerRadius="42%" outerRadius="70%" dataKey="value">
           {data.map((d, i) => (<Cell key={d.name} fill={colors[i]} />))}
         </Pie>
-        <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+        <Tooltip contentStyle={TIP_STYLE} />
         <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(name) => `${name} ${share(String(name))}%`} />
       </PieChart>
     </ResponsiveContainer>
@@ -186,7 +188,7 @@ export default function DashboardPage() {
     <div className="card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-gray-900">{t("inventory.availableStock")}</h3>
+          <h3 className="section-title">{t("inventory.availableStock")}</h3>
           <p className="text-xs text-gray-500 mt-0.5">
             {monthFilter === "ALL" ? t("inventory.stockAllMonths") : `${t("inventory.asOfEndOf")} ${period}`} · {stockNote}
           </p>
@@ -194,7 +196,7 @@ export default function DashboardPage() {
         <Link href="/inventory" className="text-xs font-medium text-blue-600 hover:underline">{t("dashboard.openInventory")}</Link>
       </div>
       {stock && (
-        <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-5 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-6 gap-y-8">
           {/* Only commodities allotted, received or distributed in the period; one merely holding old stock (opening/closing only) isn't shown. */}
           {stock.filter((f) => f.allotted || f.received || f.distributed).map((f) => {
             const key = f.name ? itemKey(f.name, f.unit) || f.key : f.key;
@@ -221,7 +223,7 @@ export default function DashboardPage() {
   const header = (
     <div className="flex justify-between items-start flex-wrap gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{t("dashboard.title")}</h1>
+        <h1 className="page-title">{t("dashboard.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">
           {allTransactions.length === 0
             ? `${scopeLabel} · ${getMonthName(parseInt(settings.month))} ${settings.year}`
@@ -248,7 +250,7 @@ export default function DashboardPage() {
         {header}
         {itemCardsSection}
         <EmptyState
-          icon="📋"
+          icon="transactions"
           title={t("dashboard.noTransactionsTitle")}
           description={t("dashboard.noTransactionsDesc")}
         />
@@ -256,8 +258,8 @@ export default function DashboardPage() {
     );
   }
 
-  const axis = { fontSize: 11, tick: { fill: "#94a3b8" } };
-  const tip = { contentStyle: { fontSize: 12, borderRadius: 8 } };
+  const axis = { fontSize: 11, stroke: "oklch(var(--rule-3))", tick: { fill: "oklch(var(--muted))" } };
+  const tip = { contentStyle: TIP_STYLE, cursor: { fill: "oklch(var(--ink) / 0.05)" } };
 
   return (
     <div className="p-6 space-y-5">
@@ -277,17 +279,17 @@ export default function DashboardPage() {
       </FamilySummarySection>
 
       {/* Day by day: items given out, or transactions per scheme */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-2 card p-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="md:col-span-2 card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 className="text-sm font-semibold text-gray-900">
+            <h3 className="section-title">
               {chartView === "items" ? t("dashboard.dailyDistribution") : t("dashboard.dailyTransactionsByScheme")}
             </h3>
             <div className="flex gap-0.5 p-0.5 rounded-lg bg-apple-fill">
               {(["items", "txns"] as const).map((v) => (
                 <button key={v} onClick={() => setChartView(v)}
                   className={cn(
-                    "px-3 py-1 rounded-md text-xs font-medium transition-all",
+                    "px-3 py-1 rounded-md text-xs font-medium transition-colors",
                     chartView === v ? "bg-white text-apple-label shadow-sm" : "text-apple-secondary hover:text-apple-label"
                   )}>
                   {v === "items" ? t("transactions.items") : t("transactions.title")}
@@ -298,50 +300,48 @@ export default function DashboardPage() {
           <ResponsiveContainer width="100%" height={280}>
             {chartView === "items" ? (
               <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                <CartesianGrid stroke="oklch(var(--rule))" vertical={false} />
                 <XAxis dataKey="date" {...axis} />
                 <YAxis {...axis} />
                 <Tooltip {...tip} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
                 {chartItems.map((key, i) => (
                   <Bar key={key} dataKey={(d: { items: Record<string, number> }) => d.items[key] ?? 0}
-                    fill={ITEM_COLORS[i % ITEM_COLORS.length]} name={itemLabel(key, t)} radius={[4, 4, 0, 0]} />
+                    fill={ITEM_COLORS[i % ITEM_COLORS.length]} name={itemLabel(key, t)} radius={0} />
                 ))}
               </BarChart>
             ) : (
               <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                <CartesianGrid stroke="oklch(var(--rule))" vertical={false} />
                 <XAxis dataKey="date" {...axis} />
                 <YAxis {...axis} />
                 <Tooltip {...tip} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
                 {showLine("PHH", "phh") && (
-                  <Line type="monotone" dataKey="phh" stroke="#2563eb" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="phh" stroke="var(--chart-1)" strokeWidth={2} name="PHH" dot={{ r: 3 }} />
                 )}
                 {showLine("AAY", "aay") && (
-                  <Line type="monotone" dataKey="aay" stroke="#d97706" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="aay" stroke="var(--chart-2)" strokeWidth={2} name="AAY" dot={{ r: 3 }} />
                 )}
               </LineChart>
             )}
           </ResponsiveContainer>
         </div>
 
-        <div className="card p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.schemeSplitFamilies")}</h3>
+          <div className="card p-5">
+            <h3 className="section-title">{t("dashboard.schemeSplitFamilies")}</h3>
             <SplitPie data={schemeData} colors={schemeData.map((d) => schemeColor(d.name).hex)} />
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.authMethods")}</h3>
-            <SplitPie data={authData} colors={["#059669", "#7c3aed", "#0891b2"]} />
+          <div className="card p-5">
+            <h3 className="section-title">{t("dashboard.authMethods")}</h3>
+            <SplitPie data={authData} colors={["var(--chart-3)", "var(--chart-8)", "var(--chart-7)"]} />
           </div>
-        </div>
       </div>
 
       {/* Transactions reconciled with families: single vs repeat visits */}
       <div className="card p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <h3 className="text-sm font-semibold text-gray-900">{t("dashboard.txnReconcile")}</h3>
+          <h3 className="section-title">{t("dashboard.txnReconcile")}</h3>
           {txnBreakdown.multiFamilies > 0 && (
             <Link href={`/reports?tab=multiTxn&month=${encodeURIComponent(monthFilter)}`}
               className="text-xs font-medium text-blue-600 hover:underline">
@@ -349,7 +349,7 @@ export default function DashboardPage() {
             </Link>
           )}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-5">
           {[
             { label: t("otherShops.transactions"), value: txnBreakdown.transactions, tone: "text-gray-900" },
             { label: txnBreakdown.months > 1 ? t("dashboard.familyMonths") : t("otherShops.families"), value: txnBreakdown.families, tone: "text-gray-900" },

@@ -60,8 +60,8 @@ export function orderedSchemes(...counts: (Record<string, number> | undefined)[]
 }
 
 const SCHEME_COLORS: Record<string, { bar: string; hex: string }> = {
-  PHH: { bar: "bg-blue-600", hex: "#2563eb" },
-  AAY: { bar: "bg-amber-500", hex: "#d97706" },
+  PHH: { bar: "bg-chart-1", hex: "var(--chart-1)" },
+  AAY: { bar: "bg-chart-2", hex: "var(--chart-2)" },
   // The other schemes on the Maharashtra beneficiary file, each its own colour.
   NPH: { bar: "bg-emerald-500", hex: "#10b981" },
   "APL White": { bar: "bg-slate-400", hex: "#94a3b8" },
@@ -83,7 +83,7 @@ const OTHER_COLORS = [
   { bar: "bg-slate-500", hex: "#64748b" },
 ];
 
-/** A steady colour per scheme: PHH blue, AAY amber, others from a set by their name. */
+/** A steady colour per scheme: PHH ink blue, AAY ochre, others from a set by their name. */
 export function schemeColor(scheme: string): { bar: string; hex: string } {
   if (SCHEME_COLORS[scheme]) return SCHEME_COLORS[scheme];
   let h = 0;

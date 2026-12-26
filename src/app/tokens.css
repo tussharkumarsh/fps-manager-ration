@@ -1,0 +1,51 @@
+/* Hallmark · v2.0.0 · theme: almanac (dealt 3/3) · genre: editorial · shape: app screen · redesign: full · motion: by request */
+/* Colours are "L C H" channels so Tailwind can add opacity: oklch(var(--ink) / 0.5). */
+:root {
+  /* Slate stock, the pale printed sheet laid on it, blue-black ink */
+  --paper: 88% 0.012 245;
+  --fill: 90.5% 0.010 245;
+  --well: 94.5% 0.007 245;
+  --sheet: 97.8% 0.004 245;
+  --rule: 89% 0.010 245;
+  --rule-2: 81% 0.013 245;
+  --rule-3: 70% 0.015 245;
+  --muted: 47% 0.018 245;
+  --muted-2: 41% 0.018 245;
+  --ink-4: 36% 0.020 245;
+  --ink-3: 30% 0.022 245;
+  --ink-2: 24% 0.024 245;
+  --ink: 17% 0.026 245;
+
+  /* Chart magenta: the primary action, the current selection, focus */
+  --accent-50: 95.5% 0.014 350;
+  --accent-100: 91% 0.030 350;
+  --accent-200: 84% 0.060 350;
+  --accent-300: 72% 0.115 350;
+  --accent-400: 62% 0.150 350;
+  --accent-500: 52% 0.180 350;
+  --accent: 45% 0.180 350;
+  --accent-700: 37% 0.160 350;
+  --accent-800: 31% 0.130 350;
+  --accent-900: 25% 0.100 350;
+
+  /* Series colours for charts and scheme marks, by position */
+  --chart-1: oklch(42% 0.105 250);
+  --chart-2: oklch(70% 0.135 75);
+  --chart-3: oklch(55% 0.095 180);
+  --chart-4: oklch(52% 0.180 350);
+  --chart-5: oklch(60% 0.120 130);
+  --chart-6: oklch(55% 0.135 40);
+  --chart-7: oklch(66% 0.090 230);
+  --chart-8: oklch(45% 0.090 300);
+  --chart-9: oklch(48% 0.050 245);
+  --chart-10: oklch(76% 0.080 110);
+
+  --font-sans: "Hanken Grotesk", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 240ms;
+  --dur-enter: 480ms;
+  --dur-draw: 800ms;
+}
