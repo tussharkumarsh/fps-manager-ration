@@ -5,15 +5,17 @@ import { DisableCustomerDialog } from "@/components/customers/CustomerDialogs";
 import { usePatchCustomer } from "@/hooks/usePatchCustomer";
 import { groupBy, lastDispatchedMonth } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+import { ShopTag } from "@/components/otherShops/ShopDialog";
+import type { PastOtherShopFamily } from "@/lib/familySummary";
 import type { Customer, Transaction } from "@/types";
 
 /**
  * Reports → Pending List: the dealer's active customers who took nothing in
- * the period (the dashboard's "Not Taken"), with their last month of collection; a dealer can disable or
+ * the period (the dashboard's "Not Taken"), and below them other shops' families who came before, with their last month of collection; a dealer can disable or
  * re-enable a card from here. The admin's all-dealers view also names each card's dealer.
  */
 export function PendingListTab({
-  customers, scopedTransactions, transactions, monthLabel, readOnly, showDealer, noCustomerList = false,
+  customers, scopedTransactions, transactions, monthLabel, readOnly, showDealer, noCustomerList = false, pastOtherShop,
 }: {
   /** The dealer's active customers (every dealer's, in the admin's all-dealers view). */
   customers: (Customer & { dealerName?: string; fpsId?: string })[];
@@ -27,6 +29,8 @@ export function PendingListTab({
   showDealer: boolean;
   /** No beneficiary file uploaded yet, so there is no list to check against. */
   noCustomerList?: boolean;
+  /** Other shops' families that came before but not in the period: their own table, never in the count. */
+  pastOtherShop: PastOtherShopFamily[];
 }) {
   const { t } = useTranslation();
   const patchCustomer = usePatchCustomer();
@@ -122,6 +126,39 @@ export function PendingListTab({
           </tbody>
         </table>
       </div>
+
+      {pastOtherShop.length > 0 && (
+        <div className="mt-8">
+          <h4 className="section-title">{t("dashboard.pastOtherShop")} ({pastOtherShop.length})</h4>
+          <p className="mb-3 mt-0.5 text-xs text-gray-500">{t("dashboard.pastOtherShopSub")}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="table-head">
+                  <th className="px-4 py-3">{t("reports.srNo")}</th>
+                  <th className="px-4 py-3">{t("transactions.srcNo")}</th>
+                  <th className="px-4 py-3">{t("transactions.customerName")}</th>
+                  <th className="px-4 py-3">{t("transactions.shop")}</th>
+                  <th className="px-4 py-3">{t("customers.mobile")}</th>
+                  <th className="px-4 py-3">{t("customers.lastDispatched")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pastOtherShop.map((f, i) => (
+                  <tr key={f.srcNo} className="border-b border-gray-100">
+                    <td className="px-4 py-3 font-mono">{i + 1}</td>
+                    <td className="px-4 py-3 font-mono">{f.srcNo}</td>
+                    <td className="px-4 py-3">{f.name || "—"}</td>
+                    <td className="px-4 py-3 text-cyan-800"><ShopTag fps={f.homeFps} /></td>
+                    <td className="px-4 py-3 font-mono text-gray-500">{f.mobile || "—"}</td>
+                    <td className="px-4 py-3 text-gray-500">{f.lastMonth}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {disableTarget && (
         <div className="no-print">

@@ -11,7 +11,7 @@ import { EmptyState, MiniStat, MonthFilter, StockCard } from "@/components/ui";
 import { Segmented, WhenSeen } from "@/components/ui/motion";
 import { NegativeStockNote } from "@/components/inventory/NegativeStockNote";
 import { cn, calculateMonthlyStats, calculateChartData, periodLabel, getMonthName, formatNumber, getDistinctMonths, getCurrentMonth, rationMonth } from "@/lib/utils";
-import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers } from "@/lib/familySummary";
+import { allDealersCustomers, familySummary, latestOwnFileCards, monthlyFamilySummary, myCustomers, pastOtherShopFamilies } from "@/lib/familySummary";
 import { monthlyTransactionBreakdown } from "@/lib/multiTransactions";
 import Link from "next/link";
 import { FamilySummarySection, MonthWiseFamilyTable } from "@/components/dashboard/FamilySummary";
@@ -129,6 +129,12 @@ export default function DashboardPage() {
   const families = useMemo(
     () => familySummary(scopedTransactions, customers, masterCustomers),
     [scopedTransactions, customers, masterCustomers]
+  );
+  // Other shops' families that came in an earlier month but not in this one
+  // (one dealer's view only: across dealers there is no "other shop").
+  const pastOtherShop = useMemo(
+    () => (aggregateMode ? [] : pastOtherShopFamilies(scopedTransactions, transactions, customers, masterCustomers, monthFilter === "ALL" ? "" : monthFilter)),
+    [aggregateMode, scopedTransactions, transactions, customers, masterCustomers, monthFilter]
   );
   // All dealers: one without a customer list has families served but none
   // registered, so it can't be part of the coverage percentage.
@@ -277,6 +283,7 @@ export default function DashboardPage() {
         dealersWithoutList={dealersWithoutList}
         isAllMonths={monthFilter === "ALL"}
         monthCount={monthlyFamilies.length}
+        pastOtherShop={pastOtherShop}
       >
         {itemCardsSection}
       </FamilySummarySection>

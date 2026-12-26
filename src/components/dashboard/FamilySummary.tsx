@@ -7,7 +7,7 @@ import { ShopTag } from "@/components/otherShops/ShopDialog";
 import { useStore } from "@/store/useStore";
 import { cn, formatMonth, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n/useTranslation";
-import type { FamilySummary, SchemeCount } from "@/lib/familySummary";
+import type { FamilySummary, PastOtherShopFamily, SchemeCount } from "@/lib/familySummary";
 import { orderedSchemes, schemeColor } from "@/lib/schemes";
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -147,12 +147,14 @@ type ListTab = "pending" | "otherShop" | "unlisted" | "disabled";
 type SchemeFilter = string;
 
 export function FamilySummarySection({
-  summary, coverage, dealersWithoutList, isAllMonths, monthCount, fileMode = false, children,
+  summary, coverage, dealersWithoutList, isAllMonths, monthCount, pastOtherShop, fileMode = false, children,
 }: {
   summary: FamilySummary; isAllMonths: boolean; monthCount: number;
   /** The families the coverage percentage is about: `summary` without dealers that have no customer list. */
   coverage: FamilySummary;
   dealersWithoutList: string[];
+  /** Other shops' families that came before but not in this period; listed under Not Taken, never counted in it. */
+  pastOtherShop: PastOtherShopFamily[];
   /** The dealer's customers are his latest government file's cards. */
   fileMode?: boolean;
   /** Shown between the summary and the family lists (the dashboard puts stock there). */
@@ -169,8 +171,8 @@ export function FamilySummarySection({
   const totalServed = s.servedByScheme.total;
   // Scheme buttons over the family lists: every scheme in this summary.
   const listSchemes = useMemo(
-    () => orderedSchemes(s.servedByScheme.by, s.registered.by, s.disabledRegistered.by),
-    [s]
+    () => orderedSchemes(s.servedByScheme.by, s.registered.by, s.disabledRegistered.by, Object.fromEntries(pastOtherShop.map((f) => [f.scheme, 1]))),
+    [s, pastOtherShop]
   );
   const pickedScheme = schemeFilter === "ALL" || listSchemes.includes(schemeFilter) ? schemeFilter : "ALL";
 
@@ -205,6 +207,8 @@ export function FamilySummarySection({
       extra: `${f.transactions} ${t("dashboard.txns")}${f.customer.disabledReason ? ` · ${f.customer.disabledReason}` : ""}`,
     }));
   }, [s, tab, pickedScheme, t]);
+
+  const pastRows = tab === "pending" ? pastOtherShop.filter((f) => pickedScheme === "ALL" || f.scheme === pickedScheme) : [];
 
   const LIMIT = 24;
   const visible = expanded ? rows : rows.slice(0, LIMIT);
@@ -255,6 +259,9 @@ export function FamilySummarySection({
             sub={`${pct(s.pending.total, s.registered.total)}% · ${t("dashboard.seeList")}`}
             onClick={() => openList("pending")} active={tab === "pending"}>
             <SchemeRows count={s.pending} of={s.registered} />
+            {pastOtherShop.length > 0 && (
+              <div className="mt-3 text-xs text-cyan-800">{t("dashboard.pastOtherShopMore", { count: formatNumber(pastOtherShop.length) })}</div>
+            )}
           </FigureBox>
         </div>
 
@@ -354,6 +361,31 @@ export function FamilySummarySection({
           <button onClick={() => setExpanded((v) => !v)} className="mt-3 text-xs font-medium text-blue-600 hover:underline">
             {expanded ? t("dashboard.showLess") : t("dashboard.showAll", { count: formatNumber(rows.length) })}
           </button>
+        )}
+
+        {pastRows.length > 0 && (
+          <div className="mt-6">
+            <h4 className="text-sm font-semibold text-gray-900">
+              {t("dashboard.pastOtherShop")} <span className="ml-1 font-mono text-cyan-700">{formatNumber(pastRows.length)}</span>
+            </h4>
+            <p className="mb-3 mt-0.5 text-xs text-gray-500">{t("dashboard.pastOtherShopSub")}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+              {pastRows.map((f) => (
+                <div key={f.srcNo} className="lift rounded-xl bg-cyan-50/60 px-3 py-2.5 text-xs">
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium text-gray-900 truncate">{f.name || "—"}</span>
+                    <Badge text={f.scheme} />
+                  </div>
+                  <div className="flex justify-between gap-2 mt-0.5 text-gray-500">
+                    <span className="font-mono">{f.srcNo}</span>
+                    <span className="truncate text-right">{f.mobile}</span>
+                  </div>
+                  <div className="mt-1 text-gray-600">{t("dashboard.lastTookHere", { month: f.lastMonth, count: f.months })}</div>
+                  <div className="mt-1 break-words text-cyan-800"><ShopTag fps={f.homeFps} className="min-w-0 text-left" /></div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </>

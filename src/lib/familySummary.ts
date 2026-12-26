@@ -1,5 +1,5 @@
 import type { Customer, Transaction } from "@/types";
-import { groupBy, rationMonth } from "./utils";
+import { dateOnly, groupBy, lastDispatchedMonth, rationMonth } from "./utils";
 import { homeFpsOf } from "./portability";
 import { familySchemeOf } from "./schemes";
 
@@ -194,6 +194,60 @@ export interface FamilySummary {
   /** Every distinct family served in the period: collected + other-shop + unlisted + disabled. */
   servedByScheme: SchemeCount;
   transactions: number;
+}
+
+/** Another shop's family that has taken ration here before, but not in the period. */
+export interface PastOtherShopFamily {
+  srcNo: string;
+  name: string;
+  mobile: string;
+  scheme: string;
+  homeFps: string;
+  /** Ration months it has taken here, up to the end of the period. */
+  months: number;
+  /** e.g. "November 2026" */
+  lastMonth: string;
+}
+
+/**
+ * Families of other shops (portability) that took ration here at least once
+ * up to the end of the period, but not in it. Kept apart from the dealer's
+ * own Not Taken: they are not his registered families, and may have collected
+ * at their own shop.
+ *
+ * `until` is the period's end: a ration month ("YYYY-MM"), a day
+ * ("YYYY-MM-DD"), or "" for everything loaded. `ownCards` are the dealer's
+ * own cards, active and disabled; `allCustomers` supplies names and mobiles.
+ */
+export function pastOtherShopFamilies(
+  periodTransactions: Transaction[],
+  transactions: Transaction[],
+  ownCards: Customer[],
+  allCustomers: Customer[],
+  until: string
+): PastOtherShopFamily[] {
+  const skip = new Set([...ownCards.map((c) => c.srcNo), ...periodTransactions.map((t) => t.srcNo)]);
+  const cardOf = new Map(allCustomers.map((c) => [c.srcNo, c]));
+  const reached = (t: Transaction) => !until || (until.length === 7 ? rationMonth(t) : dateOnly(t.date)) <= until;
+  const visits = groupBy(transactions.filter((t) => !skip.has(t.srcNo) && reached(t)), (t) => t.srcNo);
+
+  const out: PastOtherShopFamily[] = [];
+  for (const [srcNo, txns] of Array.from(visits.entries())) {
+    const newestFirst = [...txns].sort((a, b) => b.date.localeCompare(a.date));
+    const named = newestFirst.find((t) => homeFpsOf(t));
+    if (!named) continue;
+    const card = cardOf.get(srcNo);
+    out.push({
+      srcNo,
+      name: card?.name || newestFirst[0].customerName || "",
+      mobile: card?.mobile || "",
+      scheme: familySchemeOf(card, newestFirst[0].scheme),
+      homeFps: homeFpsOf(named),
+      months: new Set(txns.map(rationMonth)).size,
+      lastMonth: lastDispatchedMonth(txns),
+    });
+  }
+  return out.sort((a, b) => a.homeFps.localeCompare(b.homeFps) || a.srcNo.localeCompare(b.srcNo));
 }
 
 const zero = (): SchemeCount => ({ total: 0, phh: 0, aay: 0, by: {} });

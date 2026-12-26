@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { allDealersCustomers, customerMasterCards, schemeChoiceCards, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers } from "./familySummary";
+import { allDealersCustomers, customerMasterCards, schemeChoiceCards, customersWithTransactions, familySummary, hiddenFromMaster, hiddenWithoutTransactions, isOwnCard, monthlyFamilySummary, myCustomers, pastOtherShopFamilies } from "./familySummary";
 import type { Customer, Transaction } from "@/types";
 
 /** A PHH/AAY-only count, with its per-scheme split (zero schemes left out). */
@@ -273,4 +273,26 @@ test("schemeChoiceCards: a dealer without his own file offers only the cards he 
 test("schemeChoiceCards falls back to every card while Customer Master lists none", () => {
   const cards = [{ srcNo: "x", name: "x", fpsId: "D2", sourceFpsId: "D9" }];
   assert.deepEqual(schemeChoiceCards(cards, [], "D2").map((c) => c.srcNo), ["x"]);
+});
+
+test("other shops' families who came before but not in the period are listed apart", () => {
+  const all = [
+    tx("O1", "PHH", "2026-04-03 10:00", "151200000001"),
+    tx("O1", "PHH", "2026-05-03 10:00", "151200000001"),
+    tx("O2", "AAY", "2026-05-04 10:00", "151200000002"), // came in June too
+    tx("O2", "AAY", "2026-06-04 10:00", "151200000002"),
+    tx("O3", "PHH", "2026-07-04 10:00", "151200000001"), // first came after June
+    tx("X1", "PHH", "2026-05-04 10:00"), // own card missing from the list
+    tx("P1", "PHH", "2026-05-04 10:00", "151200000001"), // listed: always his own
+    tx("D1", "PHH", "2026-05-04 10:00", "151200000001"), // listed, disabled
+  ];
+  const june = all.filter((t) => t.date.startsWith("2026-06"));
+  const names = [...customers, { ...cust("O1", "PHH"), mobile: "9", sourceFpsId: "151200000001" }];
+  assert.deepEqual(pastOtherShopFamilies(june, all, customers, names, "2026-06"), [
+    { srcNo: "O1", name: "NO1", mobile: "9", scheme: "PHH", homeFps: "151200000001", months: 2, lastMonth: "May 2026" },
+  ]);
+  // A period ending on a day: visits after that day do not count yet.
+  assert.deepEqual(pastOtherShopFamilies([], all, customers, names, "2026-05-03").map((f) => f.srcNo), ["O1"]);
+  // Everything loaded is the period: everyone came.
+  assert.deepEqual(pastOtherShopFamilies(all, all, customers, names, ""), []);
 });

@@ -9,7 +9,7 @@ import { cn, calculateDailySummary, countFamilies, periodLabel, formatNumber, fo
 import { useAutoLoadMonth } from "@/hooks/useAutoLoadMonth";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { DailySummary, Transaction } from "@/types";
-import { allDealersCustomers, myCustomers } from "@/lib/familySummary";
+import { allDealersCustomers, myCustomers, pastOtherShopFamilies } from "@/lib/familySummary";
 import { MultiTransactionReport } from "@/components/reports/MultiTransactionReport";
 import { PendingListTab } from "@/components/reports/PendingListTab";
 import { GoshwaraTab } from "@/components/reports/GoshwaraTab";
@@ -131,6 +131,13 @@ export default function ReportsPage() {
     if (toDate) result = result.filter((t) => dateOnly(t.date) <= toDate);
     return result;
   }, [transactions, monthFilter, fromDate, toDate]);
+  // Other shops' families that came before but not in the period (Pending List).
+  const pastOtherShop = useMemo(
+    () => (aggregateMode ? [] : pastOtherShopFamilies(
+      scopedTransactions, transactions, masterCards, allCustomers, toDate || (monthFilter === "ALL" ? "" : monthFilter)
+    )),
+    [aggregateMode, scopedTransactions, transactions, masterCards, allCustomers, toDate, monthFilter]
+  );
   // The daily goshwara is a stock register: the shop's stock covers every
   // scheme and every day of the month, so neither the Profile scheme choice
   // nor the date range may leave days out of its running balance.
@@ -507,6 +514,7 @@ export default function ReportsPage() {
           readOnly={readOnly}
           showDealer={aggregateMode}
           noCustomerList={noCustomerList}
+          pastOtherShop={pastOtherShop}
         />
       )}
 
