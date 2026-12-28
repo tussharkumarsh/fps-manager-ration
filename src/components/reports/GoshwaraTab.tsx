@@ -135,10 +135,10 @@ export function GoshwaraTab({
   const tableHead = (
     <thead>
       <tr className="table-head">
-        <th className="px-4 py-3 text-left font-semibold">{t("reports.particulars")}</th>
-        <th className="px-4 py-3 text-right font-semibold">PHH</th>
-        <th className="px-4 py-3 text-right font-semibold">AAY</th>
-        <th className="px-4 py-3 text-right font-semibold">{t("reports.total")}</th>
+        <th className="px-2 py-3 sm:px-4 text-left font-semibold">{t("reports.particulars")}</th>
+        <th className="px-2 py-3 sm:px-4 text-right font-semibold">PHH</th>
+        <th className="px-2 py-3 sm:px-4 text-right font-semibold">AAY</th>
+        <th className="px-2 py-3 sm:px-4 text-right font-semibold">{t("reports.total")}</th>
       </tr>
     </thead>
   );
@@ -154,26 +154,28 @@ export function GoshwaraTab({
       </div>
     )}
     <div className={`grid gap-6 xl:grid-cols-2 items-start ${goshwaraPrint === "both" ? "print:grid-cols-2" : "print:block"}`}>
-    <div className={`card p-6 ${goshwaraPrint === "manual" ? "print:hidden" : ""}`}>
+    <div className={`card min-w-0 p-4 sm:p-6 ${goshwaraPrint === "manual" ? "print:hidden" : ""}`}>
       <h3 className="text-base font-bold text-center text-brand-700 mb-1">
         गोषवारा — {t("reports.monthlySummary")} ({monthLabel})
       </h3>
       <p className="text-xs text-center text-gray-500 mb-5">
         {scopeLabel} · {t("reports.systemGoshwara")}
       </p>
+      <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         {tableHead}
         <tbody>
           {goshwaraRows.map((row, i) => (
             <tr key={i} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
-              <td className="px-4 py-3 font-medium">{row.label}</td>
-              <td className="px-4 py-3 text-right font-mono">{formatNumber(row.phh)}</td>
-              <td className="px-4 py-3 text-right font-mono">{formatNumber(row.aay)}</td>
-              <td className="px-4 py-3 text-right font-mono font-bold">{formatNumber(row.total)}</td>
+              <td className="px-2 py-3 sm:px-4 font-medium">{row.label}</td>
+              <td className="px-2 py-3 sm:px-4 text-right font-mono">{formatNumber(row.phh)}</td>
+              <td className="px-2 py-3 sm:px-4 text-right font-mono">{formatNumber(row.aay)}</td>
+              <td className="px-2 py-3 sm:px-4 text-right font-mono font-bold">{formatNumber(row.total)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
       <div className="no-print mt-4 flex justify-end">
         <button onClick={() => printGoshwara("system")} className="btn-secondary">
           {t("reports.printReport")}
@@ -182,7 +184,7 @@ export function GoshwaraTab({
     </div>
 
     {/* Manual goshwara for the same month */}
-    <div className={`card p-6 ${goshwaraPrint === "system" ? "print:hidden" : ""} ${manualEnabled ? "" : "no-print"}`}>
+    <div className={`card min-w-0 p-4 sm:p-6 ${goshwaraPrint === "system" ? "print:hidden" : ""} ${manualEnabled ? "" : "no-print"}`}>
       <h3 className="text-base font-bold text-center text-brand-700 mb-1">
         गोषवारा — {t("reports.manualGoshwara")} ({monthLabel})
       </h3>
@@ -196,14 +198,15 @@ export function GoshwaraTab({
         </p>
       ) : (
         <>
+          <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             {tableHead}
             <tbody>
               {goshwaraRows.map((row, i) => (
                 <tr key={row.key} className={`border-b border-gray-100 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"}`}>
-                  <td className="px-4 py-3 font-medium">{row.label}</td>
+                  <td className="px-2 py-3 sm:px-4 font-medium">{row.label}</td>
                   {(["phh", "aay"] as const).map((scheme) => (
-                    <td key={scheme} className={`px-4 ${!readOnly && manualEditing ? "py-2" : "py-3"} text-right font-mono`}>
+                    <td key={scheme} className={`px-2 sm:px-4 ${!readOnly && manualEditing ? "py-2" : "py-3"} text-right font-mono`}>
                       {readOnly || !manualEditing ? (
                         formatNumber(manualNum(row.key, scheme))
                       ) : (
@@ -217,14 +220,14 @@ export function GoshwaraTab({
                             onChange={(e) => setManualValue(row.key, scheme, e.target.value)}
                             placeholder="0"
                             aria-label={`${row.label} ${scheme.toUpperCase()}`}
-                            className="input-field w-24 ml-auto text-right font-mono py-1 print:hidden"
+                            className="input-field w-20 sm:w-24 ml-auto text-right font-mono py-1 print:hidden"
                           />
                           <span className="hidden print:inline">{formatNumber(manualNum(row.key, scheme))}</span>
                         </>
                       )}
                     </td>
                   ))}
-                  <td className="px-4 py-3 text-right font-mono font-bold">
+                  <td className="px-2 py-3 sm:px-4 text-right font-mono font-bold">
                     {/* Days can't be added up across schemes, and only the two are entered. */}
                     {row.key === "activeDays" ? "—" : formatNumber(manualNum(row.key, "phh") + manualNum(row.key, "aay"))}
                   </td>
@@ -232,7 +235,8 @@ export function GoshwaraTab({
               ))}
             </tbody>
           </table>
-          <div className="no-print mt-4 flex items-center justify-end gap-3">
+          </div>
+          <div className="no-print mt-4 flex flex-wrap items-center justify-end gap-3">
             {manualStatus === "saved" && <span className="text-xs text-green-600">✓ {t("reports.manualSaved")}</span>}
             {manualStatus === "error" && <span className="text-xs text-red-600">{t("reports.manualSaveFailed")}</span>}
             {!readOnly && manualEditing && savedManual && (

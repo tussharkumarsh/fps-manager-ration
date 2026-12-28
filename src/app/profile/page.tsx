@@ -81,7 +81,7 @@ export default function ProfilePage() {
   const pwType = showPasswords ? "text" : "password";
 
   return (
-    <div className="p-6 space-y-5 max-w-4xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-4xl">
       <div>
         <h1 className="page-title">{t("profile.title")}</h1>
         <p className="text-sm text-gray-500 mt-1">{t("profile.subtitle")}</p>
@@ -132,7 +132,7 @@ export default function ProfilePage() {
               <p className="text-xs text-gray-500 mt-0.5">{t("profile.pwHint")}</p>
             </div>
             <button type="button" onClick={() => setShowPasswords((v) => !v)}
-              className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap">
+              className="text-link whitespace-nowrap">
               {showPasswords ? t("profile.hide") : t("profile.show")}
             </button>
           </div>

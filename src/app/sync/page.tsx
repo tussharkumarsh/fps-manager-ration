@@ -309,7 +309,7 @@ export default function SyncPage() {
   const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" });
 
   return (
-    <div className="p-6 space-y-5 max-w-5xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-5xl">
       {/* Header */}
       <div>
         <h1 className="page-title">{t("sync.title")}</h1>

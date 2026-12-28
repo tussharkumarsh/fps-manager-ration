@@ -161,7 +161,7 @@ export function DailyGoshwara({
   const td = "border border-gray-200 px-2 py-1.5 text-right font-mono";
 
   return (
-    <div className={`card p-6 ${printHidden ? "print:hidden" : ""} ${enabled ? "" : "no-print"}`}>
+    <div className={`card p-4 sm:p-6 ${printHidden ? "print:hidden" : ""} ${enabled ? "" : "no-print"}`}>
       <h3 className="text-base font-bold text-center text-brand-700 mb-1">
         गोषवारा — {t("reports.dailyGoshwara")} ({monthLabel})
       </h3>

@@ -126,7 +126,7 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
         {!d.own && onEdit && (
           <button onClick={onEdit}
             className={cn(
-              "flex-shrink-0 rounded-full px-3 py-1 text-xs font-medium transition",
+              "pill flex-shrink-0",
               !saved && !readOnly ? "bg-blue-50 text-blue-700 hover:bg-blue-100" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
             )}>
             {readOnly ? t("otherShops.view") : saved ? t("otherShops.edit") : t("otherShops.addDetails")}
@@ -140,7 +140,7 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
           {call.number && (
             call.masked
               ? <span className="inline-flex items-center gap-1.5 font-mono text-gray-400" title={t("otherShops.maskedHint")}><NavIcon name="phone" className="h-3.5 w-3.5" /> {call.number}</span>
-              : <a href={`tel:${call.number}`} className="inline-flex items-center gap-1.5 font-mono text-blue-600 hover:underline"><NavIcon name="phone" className="h-3.5 w-3.5" /> {call.number}</a>
+              : <a href={`tel:${call.number}`} className="-my-2 inline-flex items-center gap-1.5 py-2 font-mono text-blue-600 hover:underline"><NavIcon name="phone" className="h-3.5 w-3.5" /> {call.number}</a>
           )}
           {place && <span className="inline-flex items-center gap-1.5"><NavIcon name="pin" className="h-3.5 w-3.5" /> {place}</span>}
           {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{t("otherShops.openMap")} ↗</a>}
@@ -162,7 +162,7 @@ export function ShopCard({ d, onEdit, readOnly, schemes }: {
 
       {/* Details */}
       <button onClick={() => setOpen((v) => !v)}
-        className="mt-3 self-start text-xs font-medium text-blue-600 hover:underline"
+        className="mt-3 self-start text-link"
         aria-expanded={open}>
         {open ? t("otherShops.hideDetails") : t("otherShops.showDetails")} {open ? "▴" : "▾"}
       </button>

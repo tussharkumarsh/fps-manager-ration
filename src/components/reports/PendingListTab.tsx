@@ -107,7 +107,7 @@ export function PendingListTab({
                     ) : (
                       <button
                         onClick={() => setDisableTarget(c)}
-                        className="text-gray-500 hover:text-amber-700 text-xs font-medium"
+                        className="whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-gray-500 hover:bg-amber-50 hover:text-amber-700"
                       >
                         {t("customers.disable")}
                       </button>

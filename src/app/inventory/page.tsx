@@ -423,7 +423,7 @@ export default function InventoryPage() {
   const govSynced = govEntries.length > 0;
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5">
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>

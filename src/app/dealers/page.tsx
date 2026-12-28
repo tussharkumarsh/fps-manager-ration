@@ -205,7 +205,7 @@ export default function DealersPage() {
   };
 
   return (
-    <div className="p-6 space-y-5 max-w-5xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-5xl">
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="max-w-2xl">

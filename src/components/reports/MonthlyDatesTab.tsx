@@ -71,12 +71,12 @@ export function MonthlyDatesTab({
   }, [customers, pivotScheme, pivotDatesByCustomer, effectivePivotMonths, pivotSort]);
 
   return (
-    <div className="card p-6">
+    <div className="card p-4 sm:p-6">
       <div className="no-print flex flex-wrap items-center gap-3 mb-4">
         <select
           value={pivotScheme}
           onChange={(e) => setPivotScheme(e.target.value)}
-          className="input-field w-36 text-xs"
+          className="input-field w-44 text-xs sm:w-36"
         >
           <option value="ALL">{t("reports.schemeAll")}</option>
           {schemeOptions.map((s) => (
@@ -93,7 +93,7 @@ export function MonthlyDatesTab({
               next[idx] = e.target.value;
               setPivotMonths(next);
             }}
-            className="input-field w-36 text-xs"
+            className="input-field w-44 text-xs sm:w-36"
             aria-label={`${t("reports.selectMonth")} ${idx + 1}`}
           >
             <option value="">{t("reports.selectMonth")} {idx + 1}</option>

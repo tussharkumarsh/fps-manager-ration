@@ -237,7 +237,7 @@ export default function OtherShopsPage() {
   ];
 
   return (
-    <div className="p-6 space-y-5 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-6xl">
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="max-w-2xl">
@@ -322,7 +322,7 @@ export default function OtherShopsPage() {
           {filters.map((f) => (
             <button key={f.key} onClick={() => setFilter(f.key)}
               className={cn(
-                "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                "pill",
                 filter === f.key ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-100 shadow-sm"
               )}>
               {f.label} <span className={cn("ml-1 font-mono", filter === f.key ? "text-white/80" : "text-gray-400")}>{f.count}</span>

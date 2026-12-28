@@ -173,7 +173,7 @@ export function ShopActivityTab({ aggregateMode, readOnly }: {
   }
 
   return (
-    <div className="card p-6">
+    <div className="card p-4 sm:p-6">
       <div className="no-print flex flex-wrap items-center gap-3 mb-4">
         <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="input-field w-40 text-xs"
           aria-label={t("reports.activityMonths")}>
@@ -216,7 +216,7 @@ export function ShopActivityTab({ aggregateMode, readOnly }: {
                   <div className="font-medium text-gray-900">
                     {nameOf(id) || "—"}
                     {id === ownFps && (
-                      <span className="ml-1.5 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                      <span className="ml-1.5 rounded-full bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700">
                         {t("otherShops.yourShop")}
                       </span>
                     )}
@@ -245,7 +245,7 @@ export function ShopActivityTab({ aggregateMode, readOnly }: {
                               {dayMonth(span.last)}
                             </span>
                           </div>
-                          <div className="text-[11px] text-gray-500">
+                          <div className="text-xs text-gray-500">
                             {span.activeDays === 1
                               ? t("reports.activityOneDay", { cards: span.cards })
                               : t("reports.activityDays", { days: span.activeDays, cards: span.cards })}
@@ -266,7 +266,7 @@ export function ShopActivityTab({ aggregateMode, readOnly }: {
         </table>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-gray-500">
+      <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
         <span><span className="rounded bg-emerald-100 px-1 text-emerald-800">06 Nov</span> {t("reports.activityEarliest")}</span>
         <span><span className="rounded bg-amber-100 px-1 text-amber-800">28 Nov</span> {t("reports.activityLatest")}</span>
       </div>

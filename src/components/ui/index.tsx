@@ -190,7 +190,7 @@ export function MonthFilter({
   allLabel: string;
 }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="input-field w-36 text-xs">
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="input-field w-44 text-xs sm:w-36">
       <option value="ALL">{allLabel}</option>
       {options.map((m) => (
         <option key={m.value} value={m.value}>{m.label}</option>
@@ -207,13 +207,14 @@ export function DateRangeFilter({
   onFromChange: (value: string) => void;
   onToChange: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex w-full items-center gap-1 sm:gap-1.5">
       <input type="date" value={from} onChange={(e) => onFromChange(e.target.value)}
-        className="input-field w-36 text-xs" aria-label="From date" />
-      <span className="text-xs text-gray-400">to</span>
+        className="input-field min-w-0 flex-1 px-1.5 text-xs sm:w-36 sm:flex-none sm:px-3" aria-label={t("common.fromDate")} />
+      <span className="text-xs text-gray-400">{t("common.to")}</span>
       <input type="date" value={to} onChange={(e) => onToChange(e.target.value)}
-        className="input-field w-36 text-xs" aria-label="To date" />
+        className="input-field min-w-0 flex-1 px-1.5 text-xs sm:w-36 sm:flex-none sm:px-3" aria-label={t("common.toDate")} />
     </div>
   );
 }
@@ -227,6 +228,7 @@ export function Pagination({
   totalPages: number;
   onChange: (page: number) => void;
 }) {
+  const { t } = useTranslation();
   if (totalPages <= 1) return null;
   return (
     <div className="flex justify-center items-center gap-3 mt-3">
@@ -235,17 +237,17 @@ export function Pagination({
         disabled={page === 0}
         className="btn-secondary text-xs disabled:opacity-40"
       >
-        ← Prev
+        ← {t("common.prev")}
       </button>
       <span className="text-xs text-gray-500">
-        Page {page + 1} of {totalPages}
+        {t("common.pageOf", { page: page + 1, total: totalPages })}
       </span>
       <button
         onClick={() => onChange(Math.min(totalPages - 1, page + 1))}
         disabled={page >= totalPages - 1}
         className="btn-secondary text-xs disabled:opacity-40"
       >
-        Next →
+        {t("common.next")} →
       </button>
     </div>
   );
@@ -268,7 +270,7 @@ export function DataTable<T extends object>({
   maxHeight = 500,
   pageSize = 25,
   searchable = true,
-  emptyMessage = "No records found",
+  emptyMessage,
   search,
   onSearchChange,
 }: {
@@ -282,6 +284,7 @@ export function DataTable<T extends object>({
   search?: string;
   onSearchChange?: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [ownFilter, setOwnFilter] = useState("");
@@ -325,19 +328,20 @@ export function DataTable<T extends object>({
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-3">
+      <div className="flex justify-between items-center gap-3 mb-3">
         {searchable ? (
           <input
-            placeholder="Search..."
+            placeholder={t("common.search")}
+            aria-label={t("common.search")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="input-field w-64"
+            className="input-field min-w-0 sm:w-64"
           />
         ) : (
           <div />
         )}
-        <span className="text-xs text-gray-500">
-          {formatNumber(sorted.length)} records
+        <span className="whitespace-nowrap text-xs text-gray-500">
+          {formatNumber(sorted.length)} {t("customers.records")}
         </span>
       </div>
 
@@ -406,7 +410,7 @@ export function DataTable<T extends object>({
                   colSpan={columns.length}
                   className="px-4 py-12 text-center text-gray-400"
                 >
-                  {emptyMessage}
+                  {emptyMessage ?? t("customers.noRecordsFound")}
                 </td>
               </tr>
             )}
@@ -421,18 +425,29 @@ export function DataTable<T extends object>({
 }
 
 // ─── Tab Group ───
+/** A row of tabs. More than four don't fit a phone: there they are one dropdown. */
 export function TabGroup({
   tabs,
   active,
   onChange,
+  label,
 }: {
   tabs: { id: string; label: string }[];
   active: string;
   onChange: (id: string) => void;
+  /** Names the dropdown for screen readers. */
+  label?: string;
 }) {
+  const asDropdown = tabs.length > 4;
   const { ref, style } = useSlidingPill<HTMLDivElement>(`${active}|${tabs.map((x) => x.label).join()}`);
   return (
-    <div ref={ref} className="relative mb-5 flex flex-wrap gap-1">
+    <>
+    {asDropdown && (
+      <select value={active} onChange={(e) => onChange(e.target.value)} aria-label={label} className="input-field mb-5 font-medium sm:hidden">
+        {tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
+      </select>
+    )}
+    <div ref={ref} className={cn("relative mb-5 flex-wrap gap-1", asDropdown ? "hidden sm:flex" : "flex")}>
       <span aria-hidden className="slide-pill rounded-full bg-blue-600 shadow-pill" style={style} />
       {tabs.map((tab) => (
         <button
@@ -447,6 +462,7 @@ export function TabGroup({
         </button>
       ))}
     </div>
+    </>
   );
 }
 
@@ -499,7 +515,7 @@ export function ColumnPicker({
         <span className="text-gray-400">▾</span>
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl menu-in rounded-2xl bg-white ring-1 ring-gray-200 shadow-apple-lg">
+        <div className="absolute left-0 z-20 mt-2 w-60 menu-in rounded-2xl sm:left-auto sm:right-0 bg-white ring-1 ring-gray-200 shadow-apple-lg">
           <div className="flex justify-between border-b border-black/5 px-3 py-2 text-xs">
             <button type="button" onClick={() => onChange(options.map((o) => o.key))} className="text-blue-600 hover:underline">
               {selectAllLabel}

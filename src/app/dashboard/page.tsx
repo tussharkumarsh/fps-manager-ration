@@ -202,7 +202,7 @@ export default function DashboardPage() {
             {monthFilter === "ALL" ? t("inventory.stockAllMonths") : `${t("inventory.asOfEndOf")} ${period}`} · {stockNote}
           </p>
         </div>
-        <Link href="/inventory" className="text-xs font-medium text-blue-600 hover:underline">{t("dashboard.openInventory")}</Link>
+        <Link href="/inventory" className="text-link">{t("dashboard.openInventory")}</Link>
       </div>
       {stock && (
         <div className="stagger grid grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))] gap-4">
@@ -244,7 +244,7 @@ export default function DashboardPage() {
         <div className="flex gap-3 items-center">
           <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
           {monthFilter !== "ALL" && (
-            <button onClick={() => setMonthFilter("ALL")} className="text-xs font-medium text-blue-600 hover:underline">
+            <button onClick={() => setMonthFilter("ALL")} className="text-link">
               {t("dashboard.allMonths")}
             </button>
           )}
@@ -255,7 +255,7 @@ export default function DashboardPage() {
 
   if (allTransactions.length === 0) {
     return (
-      <div className="p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-5">
         {header}
         {itemCardsSection}
         <EmptyState
@@ -271,7 +271,7 @@ export default function DashboardPage() {
   const tip = { contentStyle: TIP_STYLE, cursor: { fill: "oklch(var(--ink) / 0.05)" } };
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5">
       {header}
 
       {/* Families first; stock between the summary and the family lists */}
@@ -347,7 +347,7 @@ export default function DashboardPage() {
           <h3 className="section-title">{t("dashboard.txnReconcile")}</h3>
           {txnBreakdown.multiFamilies > 0 && (
             <Link href={`/reports?tab=multiTxn&month=${encodeURIComponent(monthFilter)}`}
-              className="text-xs font-medium text-blue-600 hover:underline">
+              className="text-link">
               {t("dashboard.viewMultiReport")}
             </Link>
           )}

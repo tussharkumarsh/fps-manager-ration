@@ -204,7 +204,7 @@ export function MachineDistributionTab({
   );
 
   return (
-    <div className="card p-6">
+    <div className="card p-4 sm:p-6">
       <style>{"@media print { @page { size: portrait; } }"}</style>
       <h3 className="text-base font-bold text-center text-brand-700 mb-1">
         {t("reports.machineDistribution")} ({monthLabel})
@@ -267,7 +267,7 @@ export function MachineDistributionTab({
                         {editing ? (
                           <>
                             {input(row.item, "distributed", `${name} ${t("reports.machineDistributed")}`)}
-                            <div className="mt-1 text-[11px] text-gray-400 font-sans">
+                            <div className="mt-1 text-xs text-gray-400 font-sans">
                               {t("reports.machineFromTxns", { qty: formatNumber(fromTxns[row.item] ?? 0) })}
                             </div>
                           </>

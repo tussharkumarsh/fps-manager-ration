@@ -174,7 +174,7 @@ export default function TransactionsPage() {
 
   if (allTransactions.length === 0) {
     return (
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <h1 className="page-title">{t("transactions.title")}</h1>
         <EmptyState
           icon="transactions"
@@ -186,7 +186,7 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5">
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div>
@@ -212,7 +212,7 @@ export default function TransactionsPage() {
             options={(["ALL", "PHH", "AAY"] as const).map((s) => ({ value: s, label: s === "ALL" ? t("common.all") : s }))} />
         </Field>
         <Field label={t("transactions.authType")}>
-          <select value={authFilter} onChange={(e) => setAuthFilter(e.target.value)} className="input-field w-36 text-xs">
+          <select value={authFilter} onChange={(e) => setAuthFilter(e.target.value)} className="input-field w-56 text-xs sm:w-44">
             <option value="ALL">{t("transactions.allAuthTypes")}</option>
             <option value="Authenticated">Authenticated</option>
             <option value="OTP">OTP</option>
@@ -223,14 +223,14 @@ export default function TransactionsPage() {
           <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
         </Field>
         {hasFilters && (
-          <button onClick={clearFilters} className="mb-2 text-xs font-medium text-blue-600 hover:underline">
+          <button onClick={clearFilters} className="mb-2 text-link">
             {t("common.clearFilters")}
           </button>
         )}
       </div>
 
       {/* Summary */}
-      <div className="card overflow-hidden grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr divide-x divide-y lg:divide-y-0 divide-gray-100">
+      <div className="card overflow-hidden grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr">
         <Tile label={t("transactions.title")} value={formatNumber(shown.length)} />
         <Tile label={t("transactions.families")} value={formatNumber(families)} />
         {givenItems.map((k) => (
@@ -254,7 +254,7 @@ export default function TransactionsPage() {
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div>
+    <div className="max-w-full">
       <div className="mb-1 text-xs font-medium text-gray-500">{label}</div>
       {children}
     </div>
@@ -263,7 +263,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
-    <div className="p-4 min-w-0">
+    <div className="-ml-px -mt-px min-w-0 border-l border-t border-gray-100 p-4">
       <div className="text-xs text-gray-500 truncate">{label}</div>
       <div className="mt-1 text-xl font-semibold font-mono text-gray-900 truncate">
         <CountUp text={value} />{unit && <span className="ml-1 text-xs font-normal text-gray-400">{unit}</span>}

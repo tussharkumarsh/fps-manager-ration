@@ -86,8 +86,7 @@ export function MultiTransactionReport({
   ];
 
   const pill = (active: boolean) =>
-    cn("px-2.5 py-1 rounded-full text-[11px] font-medium border transition",
-      active ? "bg-blue-600 text-white border-blue-600" : "border-gray-200 text-gray-500 hover:bg-gray-50");
+    cn("pill", active ? "bg-blue-600 text-white" : "bg-white text-gray-600 shadow-sm hover:bg-gray-100");
 
   return (
     <div className="space-y-4">
@@ -115,7 +114,7 @@ export function MultiTransactionReport({
       </div>
 
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {["ALL", ...familySchemes].map((s) => (
             <button key={s} onClick={() => setScheme(s)} className={pill(picked === s)}>
               {s === "ALL" ? t("dashboard.all") : s}
@@ -203,7 +202,7 @@ export function MultiTransactionReport({
                               {fam.repeatedItems.length === 0
                                 ? <span className="text-gray-400">—</span>
                                 : fam.repeatedItems.map((f) => (
-                                  <span key={f} className="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">
+                                  <span key={f} className="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-medium">
                                     {itemLabel(f)} {qty(fam.totals[f] || 0)}
                                   </span>
                                 ))}

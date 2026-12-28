@@ -122,7 +122,7 @@ function LoginForm() {
                     {t("login.password")}
                   </label>
                   <button type="button" onClick={() => setShowPassword((v) => !v)}
-                    className="text-xs font-medium text-blue-600 hover:underline">
+                    className="text-link">
                     {showPassword ? t("login.hide") : t("login.show")}
                   </button>
                 </div>

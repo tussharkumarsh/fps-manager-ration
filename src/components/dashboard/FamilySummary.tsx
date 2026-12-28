@@ -304,7 +304,7 @@ export function FamilySummarySection({
             {tabs.map((tb) => (
               <button key={tb.key} onClick={() => { setTab(tb.key); setExpanded(false); }}
                 className={cn(
-                  "rounded-full px-3.5 py-2 text-xs font-medium transition-colors",
+                  "pill",
                   tab === tb.key ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 )}>
                 {tb.label}
@@ -358,7 +358,7 @@ export function FamilySummarySection({
           </div>
         )}
         {rows.length > LIMIT && (
-          <button onClick={() => setExpanded((v) => !v)} className="mt-3 text-xs font-medium text-blue-600 hover:underline">
+          <button onClick={() => setExpanded((v) => !v)} className="mt-3 text-link">
             {expanded ? t("dashboard.showLess") : t("dashboard.showAll", { count: formatNumber(rows.length) })}
           </button>
         )}

@@ -333,7 +333,7 @@ export default function CustomersPage() {
   const importFailed = importResult.startsWith("Error") || importResult.startsWith("Import failed");
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5">
       {/* Header */}
       <div className="flex justify-between items-start flex-wrap gap-3">
         <div className="max-w-3xl">
@@ -443,7 +443,7 @@ export default function CustomersPage() {
               {filterPills.map((p) => (
                 <button key={p.key} onClick={() => pickFilter(p.key)} title={p.hint}
                   className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                    "pill",
                     cardFilter === p.key ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                   )}>
                   {p.label}
@@ -555,7 +555,7 @@ export default function CustomersPage() {
                             {!readOnly && !c.notInMaster && (
                               <button
                                 onClick={() => setMobileTarget(c)}
-                                className="rounded px-1 text-xs text-gray-400 hover:bg-gray-100 hover:text-blue-600"
+                                className="-my-2 rounded-full p-2.5 text-xs text-gray-400 hover:bg-gray-100 hover:text-blue-600"
                                 title={t("customers.editMobile")}
                                 aria-label={t("customers.editMobile")}
                               >
@@ -590,16 +590,16 @@ export default function CustomersPage() {
                             </button>
                           )}
                           {!readOnly && !c.notInMaster && (
-                            <div className="flex items-center justify-end gap-3">
+                            <div className="-mr-2 flex items-center justify-end gap-1">
                               {c.disabled ? (
                                 <button onClick={() => patchCustomer(c.srcNo, { disabled: false, disabledReason: "", disabledAt: "" })}
-                                  className="text-emerald-600 hover:text-emerald-800 text-xs font-medium">
+                                  className="rounded-full px-2.5 py-2 text-xs font-medium text-emerald-600 hover:bg-emerald-50 hover:text-emerald-800">
                                   {t("customers.enable")}
                                 </button>
                               ) : c.otherFps ? null : (
                                 // Disabling marks this shop's own card inactive; another FPS's card isn't one.
                                 <button onClick={() => setDisableTarget(c)}
-                                  className="text-gray-500 hover:text-amber-700 text-xs font-medium">
+                                  className="rounded-full px-2.5 py-2 text-xs font-medium text-gray-500 hover:bg-amber-50 hover:text-amber-700">
                                   {t("customers.disable")}
                                 </button>
                               )}
@@ -607,7 +607,7 @@ export default function CustomersPage() {
                                 if (!confirm(`Delete ${c.name}?`)) return;
                                 const res = await apiFetch(`/api/customers?srcNo=${encodeURIComponent(c.srcNo)}`, { method: "DELETE" });
                                 if (res.ok) deleteCustomer(c.srcNo);
-                              }} className="text-gray-400 hover:text-red-600 text-xs font-medium">
+                              }} className="rounded-full px-2.5 py-2 text-xs font-medium text-gray-400 hover:bg-red-50 hover:text-red-600">
                                 {t("common.delete")}
                               </button>
                             </div>

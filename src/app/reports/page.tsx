@@ -274,7 +274,7 @@ export default function ReportsPage() {
 
   if (allTransactions.length === 0) {
     return (
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <h1 className="page-title">{t("reports.title")}</h1>
         <EmptyState icon="reports" title={t("reports.noDataTitle")} description={t("reports.noDataDesc")} />
       </div>
@@ -282,7 +282,7 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5">
       {/* Header */}
       <div className="no-print">
         <h1 className="page-title">{t("reports.title")}</h1>
@@ -299,27 +299,27 @@ export default function ReportsPage() {
       {/* Which report + period */}
       <div className="no-print card p-4 space-y-4">
         <div>
-          <TabGroup tabs={reports} active={reportType} onChange={setReportType} />
+          <TabGroup label={t("reports.title")} tabs={reports} active={reportType} onChange={setReportType} />
           <p className="-mt-3 text-xs text-gray-500">{current.desc}</p>
         </div>
         {/* Monthly Dates and Shop Activity pick their own months; the period filter doesn't apply there. */}
         {reportType !== "monthlyDates" && reportType !== "shopActivity" && (
           <div className="flex flex-wrap items-end gap-4 border-t border-gray-100 pt-4">
             <div>
-              <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.month")}</div>
+              <div className="mb-1 text-xs font-medium text-gray-500">{t("transactions.month")}</div>
               <MonthFilter value={monthFilter} onChange={setMonthFilter} options={monthOptions} allLabel={t("dashboard.allMonths")} />
             </div>
             {/* The stock register always runs over the whole month. */}
             {reportType !== "dailyGoshwara" && (
-              <div>
-                <div className="mb-1 text-[11px] font-medium text-gray-500">{t("transactions.dateRange")}</div>
+              <div className="max-w-full">
+                <div className="mb-1 text-xs font-medium text-gray-500">{t("transactions.dateRange")}</div>
                 <DateRangeFilter from={fromDate} to={toDate} onFromChange={setFromDate} onToChange={setToDate} />
               </div>
             )}
             {hasActiveFilter && (
               <button
                 onClick={() => { setMonthFilter("ALL"); setFromDate(""); setToDate(""); }}
-                className="mb-2 text-xs font-medium text-blue-600 hover:underline"
+                className="mb-2 text-link"
               >
                 {t("common.clearFilters")}
               </button>
@@ -411,14 +411,14 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="no-print card grid grid-cols-3 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-fr divide-x divide-gray-100">
+        <div className="no-print card grid grid-cols-3 overflow-hidden sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr">
           {[
             { label: t("transactions.families"), value: schemeFamilies },
             { label: t("transactions.title"), value: schemeRows.length },
             ...schemeItems.map((k) => ({ label: itemLabel(k, t), value: schemeItemTotal(schemeRows, k) })),
           ].map((x) => (
-            <div key={x.label} className="p-3 min-w-0">
-              <div className="text-[11px] text-gray-500 truncate">{x.label}</div>
+            <div key={x.label} className="-ml-px -mt-px min-w-0 border-l border-t border-gray-100 p-3">
+              <div className="text-xs text-gray-500 truncate">{x.label}</div>
               <div className="text-lg font-semibold font-mono text-gray-900">{formatNumber(x.value)}</div>
             </div>
           ))}
@@ -436,7 +436,7 @@ export default function ReportsPage() {
                 render: (_v, row) => (
                   <div>
                     <div className="text-gray-900">{row.customerName || <span className="text-gray-400">—</span>}</div>
-                    <div className="font-mono text-[11px] text-gray-400">{row.srcNo}</div>
+                    <div className="font-mono text-xs text-gray-400">{row.srcNo}</div>
                   </div>
                 ) },
               { key: "availType", label: t("transactions.authType"), render: (v) => <Badge text={String(v)} /> },
